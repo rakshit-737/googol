@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { disputes, prompts } from "@/db/schema";
+import { getAuthenticatedUser } from "@/lib/auth/session";
 import { getOrCreateSessionId, getSessionId, SESSION_COOKIE_CONFIG } from "@/lib/session";
 
 const createDisputeSchema = z.object({
@@ -94,6 +95,7 @@ export async function POST(req: Request) {
     }
 
     const { sessionId, cookieValue } = await getOrCreateSessionId();
+    const auth = await getAuthenticatedUser();
     const id = `dsp_${crypto.randomUUID()}`;
     const now = Date.now();
 
@@ -103,6 +105,7 @@ export async function POST(req: Request) {
         submissionId: parsed.data.submissionId ?? null,
         promptId: parsed.data.promptId,
         sessionId,
+        userId: auth?.user.id ?? null,
         rawInput: parsed.data.rawInput,
         sourceUrl: parsed.data.sourceUrl,
         note: parsed.data.note,
