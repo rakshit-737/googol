@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
@@ -19,6 +19,14 @@ import {
   VolumeX,
 } from "lucide-react";
 import { soundEngine } from "@/lib/audio";
+import {
+  getFxSettings,
+  subscribeFxSettings,
+  updateFxSettings,
+  type FxSettings,
+  type LaunchSpeed,
+} from "@/lib/fx-settings";
+import { useWarp } from "@/components/motion/CosmicCanvas";
 import { ProbeAvatar } from "@/components/ProbeAvatar";
 import { useTheme } from "./ThemeProvider";
 
@@ -33,9 +41,17 @@ const NAV_ITEMS = [
 export function TopNav() {
   const pathname = usePathname();
   const { theme, toggle } = useTheme();
+  const { triggerWarp, triggerSonicBoom, triggerConfetti, triggerShake } = useWarp();
   const [sfxOn, setSfxOn] = useState(false);
   const [musicOn, setMusicOn] = useState(false);
+  const [fx, setFx] = useState<FxSettings>({
+    launchSpeed: "cinematic",
+    keyClicks: true,
+    sfxVolume: 0.8,
+    musicVolume: 0.65,
+  });
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [user, setUser] = useState<{
     displayName: string;
     avatarProbeId: string;
@@ -45,12 +61,33 @@ export function TopNav() {
     const st = soundEngine.getState();
     setSfxOn(st.sfxEnabled);
     setMusicOn(st.musicEnabled);
+    setFx(getFxSettings());
+    const unsub = subscribeFxSettings(setFx);
 
     fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setUser(d.user ?? null))
       .catch(() => {});
+    return unsub;
   }, [pathname]);
+
+  useEffect(() => {
+    if (!audioMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setAudioMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAudioMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [audioMenuOpen]);
 
   // Adapt ambient vs play music automatically by route
   useEffect(() => {
@@ -123,19 +160,26 @@ export function TopNav() {
             );
           })}
 
-          {/* Audio / Music Popover */}
-          <div className="relative ml-1">
+          {/* Flight Audio & FX Control Deck */}
+          <div ref={menuRef} className="relative ml-1">
             <button
               type="button"
               onClick={() => setAudioMenuOpen((o) => !o)}
               aria-label="Audio & music settings"
+              aria-expanded={audioMenuOpen}
               className={`flex h-8 w-8 items-center justify-center rounded-lg border transition ${
                 sfxOn || musicOn
                   ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-300"
                   : "border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)]"
               }`}
             >
-              {sfxOn || musicOn ? (
+              {musicOn ? (
+                <span className="flex h-3.5 items-end gap-[2px]" aria-hidden="true">
+                  <span className="eq-bar w-[2px] h-full rounded bg-cyan-300" style={{ "--eq-dur": "0.5s", "--eq-delay": "0s" } as React.CSSProperties} />
+                  <span className="eq-bar w-[2px] h-full rounded bg-amber-300" style={{ "--eq-dur": "0.38s", "--eq-delay": "0.12s" } as React.CSSProperties} />
+                  <span className="eq-bar w-[2px] h-full rounded bg-cyan-300" style={{ "--eq-dur": "0.62s", "--eq-delay": "0.2s" } as React.CSSProperties} />
+                </span>
+              ) : sfxOn ? (
                 <Volume2 className="h-4 w-4" />
               ) : (
                 <VolumeX className="h-4 w-4" />
@@ -143,47 +187,127 @@ export function TopNav() {
             </button>
 
             {audioMenuOpen && (
-              <div className="glass-panel absolute right-0 top-10 z-50 flex w-52 flex-col gap-2 rounded-2xl p-3 text-xs">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-soft)]">
-                  Cosmic Audio (Web Audio)
+              <div
+                style={{ backgroundColor: "var(--bg-elevated)" }}
+                className="absolute right-0 top-10 z-50 flex w-64 flex-col gap-2.5 rounded-2xl border border-[var(--border-strong)] p-3.5 text-xs shadow-2xl"
+              >
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[var(--text-soft)]">
+                  <span>Flight Audio &amp; FX</span>
+                  {musicOn && <span className="text-cyan-300">LIVE</span>}
                 </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <button
+                    type="button"
+                    onClick={toggleSfx}
+                    className={`flex items-center justify-between rounded-xl border px-3 py-1.5 font-medium transition ${
+                      sfxOn
+                        ? "border-amber-400/50 bg-amber-500/15 text-amber-300"
+                        : "border-[var(--border)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Volume2 className="h-3.5 w-3.5" />
+                      Sound FX
+                    </span>
+                    <span className="font-mono-num font-bold">{sfxOn ? "ON" : "OFF"}</span>
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(fx.sfxVolume * 100)}
+                    aria-label="SFX volume"
+                    onChange={(e) => {
+                      const v = Number(e.target.value) / 100;
+                      updateFxSettings({ sfxVolume: v });
+                      soundEngine.setSfxVolume(v);
+                    }}
+                    className="h-1.5 w-full accent-amber-400"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <button
+                    type="button"
+                    onClick={toggleMusic}
+                    className={`flex items-center justify-between rounded-xl border px-3 py-1.5 font-medium transition ${
+                      musicOn
+                        ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-300"
+                        : "border-[var(--border)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Music className="h-3.5 w-3.5" />
+                      Space Music
+                    </span>
+                    <span className="font-mono-num font-bold">{musicOn ? "ON" : "OFF"}</span>
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(fx.musicVolume * 100)}
+                    aria-label="Music volume"
+                    onChange={(e) => {
+                      const v = Number(e.target.value) / 100;
+                      updateFxSettings({ musicVolume: v });
+                      soundEngine.setMusicVolume(v);
+                    }}
+                    className="h-1.5 w-full accent-cyan-400"
+                  />
+                </div>
+
+                <div className="border-t border-[var(--border)] pt-2">
+                  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-soft)]">
+                    Launch FX Speed
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(["cinematic", "turbo", "minimal"] as LaunchSpeed[]).map((spd) => (
+                      <button
+                        key={spd}
+                        type="button"
+                        onClick={() => updateFxSettings({ launchSpeed: spd })}
+                        className={`rounded-lg border px-1.5 py-1 text-[10px] font-semibold capitalize transition ${
+                          fx.launchSpeed === spd
+                            ? "border-amber-400/60 bg-amber-500/20 text-amber-300"
+                            : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                        }`}
+                      >
+                        {spd}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="flex cursor-pointer items-center justify-between text-[11px] text-[var(--text-muted)]">
+                  <span>Cockpit key-clicks</span>
+                  <input
+                    type="checkbox"
+                    checked={fx.keyClicks}
+                    onChange={(e) => updateFxSettings({ keyClicks: e.target.checked })}
+                    className="h-3.5 w-3.5 accent-amber-400"
+                  />
+                </label>
+
                 <button
                   type="button"
-                  onClick={toggleSfx}
-                  className={`flex items-center justify-between rounded-xl border px-3 py-2 font-medium transition ${
-                    sfxOn
-                      ? "border-amber-400/50 bg-amber-500/15 text-amber-300"
-                      : "border-[var(--border)] text-[var(--text-muted)]"
-                  }`}
+                  onClick={() => {
+                    if (!sfxOn) {
+                      setSfxOn(true);
+                      soundEngine.setSfxEnabled(true);
+                    }
+                    soundEngine.playRocketLaunch("googol");
+                    soundEngine.playTierReveal("googol");
+                    triggerWarp(10, "#f5b731");
+                    triggerSonicBoom("#f5b731");
+                    triggerConfetti(54);
+                    triggerShake(6);
+                  }}
+                  className="gold-btn rounded-xl px-3 py-1.5 text-[11px] font-bold"
                 >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Volume2 className="h-3.5 w-3.5" />
-                    Sound FX
-                  </span>
-                  <span className="font-mono-num font-bold">
-                    {sfxOn ? "ON" : "OFF"}
-                  </span>
+                  Test Launch (Googol)
                 </button>
-                <button
-                  type="button"
-                  onClick={toggleMusic}
-                  className={`flex items-center justify-between rounded-xl border px-3 py-2 font-medium transition ${
-                    musicOn
-                      ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-300"
-                      : "border-[var(--border)] text-[var(--text-muted)]"
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Music className="h-3.5 w-3.5" />
-                    Space Music
-                  </span>
-                  <span className="font-mono-num font-bold">
-                    {musicOn ? "ON" : "OFF"}
-                  </span>
-                </button>
-                <p className="text-[10px] text-[var(--text-soft)]">
-                  Adaptive synth soundtrack shifts pace during countdowns.
-                </p>
               </div>
             )}
           </div>
