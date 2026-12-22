@@ -15,8 +15,12 @@ import {
   Scale,
   ArrowRight,
   Zap,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
+import { useWarp } from "@/components/motion/CosmicCanvas";
+import { SpotlightCard } from "@/components/motion/SpotlightCard";
+import { soundEngine } from "@/lib/audio";
 
 interface LaunchHubProps {
   dayNumber: number;
@@ -44,6 +48,7 @@ export function LaunchHub({
   todayDailyRunId,
 }: LaunchHubProps) {
   const router = useRouter();
+  const { triggerWarp, triggerBurst } = useWarp();
   const [loadingMode, setLoadingMode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -139,6 +144,15 @@ export function LaunchHub({
               ? "Shuffling..."
               : "Free Unlimited"}
           </button>
+
+          <Link
+            href="/multiplayer"
+            onClick={() => soundEngine.playClick()}
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-violet-400/40 bg-violet-500/15 px-6 text-sm font-semibold text-violet-200 transition hover:bg-violet-500/25"
+          >
+            <Users className="h-4 w-4 text-violet-300" />
+            Supernova Rooms
+          </Link>
         </div>
 
         {/* Secondary Modes */}
@@ -222,7 +236,7 @@ export function LaunchHub({
 
       {/* Why Googol beats Krillion */}
       <section className="grid gap-4 sm:grid-cols-3">
-        <div className="glass-panel rounded-2xl p-5">
+        <SpotlightCard className="rounded-2xl p-5">
           <ShieldCheck className="h-5 w-5 text-emerald-400" />
           <h2 className="font-display mt-3 text-base font-semibold">
             No &ldquo;Expertise Curse&rdquo;
@@ -232,9 +246,9 @@ export function LaunchHub({
             seed list — and your clock pauses while verifying. Still missed?
             Challenge it with a source URL for retroactive points.
           </p>
-        </div>
+        </SpotlightCard>
 
-        <div className="glass-panel rounded-2xl p-5">
+        <SpotlightCard className="rounded-2xl p-5">
           <Scale className="h-5 w-5 text-amber-400" />
           <h2 className="font-display mt-3 text-base font-semibold">
             Transparent Rarity Math
@@ -244,9 +258,9 @@ export function LaunchHub({
             Wikipedia pageviews, global Wikidata sitelinks, and live crowd
             picks with full post-game Atlas breakdowns.
           </p>
-        </div>
+        </SpotlightCard>
 
-        <div className="glass-panel rounded-2xl p-5">
+        <SpotlightCard className="rounded-2xl p-5">
           <Globe2 className="h-5 w-5 text-cyan-400" />
           <h2 className="font-display mt-3 text-base font-semibold">
             Global-First &amp; Ad-Free
@@ -256,7 +270,7 @@ export function LaunchHub({
             remove ambiguity. Unlimited mode, packs, and the sortable Atlas are
             100% free with zero ad clutter.
           </p>
-        </div>
+        </SpotlightCard>
       </section>
 
       {/* Cosmic Tier Legend */}
@@ -280,23 +294,29 @@ export function LaunchHub({
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-6">
           {[
-            { label: "Echo", pts: 10, desc: "Obvious pick", cls: "border-blue-500/30 bg-blue-500/10 text-blue-300" },
-            { label: "Decoy", pts: 20, desc: "Clever trap", cls: "border-rose-500/30 bg-rose-500/10 text-rose-300" },
-            { label: "Drifter", pts: 35, desc: "Uncommon", cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" },
-            { label: "Comet", pts: 60, desc: "Rare cut", cls: "border-violet-500/30 bg-violet-500/10 text-violet-300" },
-            { label: "Nebula", pts: 85, desc: "Deep cut", cls: "border-orange-500/30 bg-orange-500/10 text-orange-300" },
-            { label: "Googol", pts: 100, desc: "Ultra-rare / 1st", cls: "border-amber-400/50 bg-amber-500/15 text-amber-300" },
+            { label: "Echo", tier: "echo" as const, warp: 1.4, color: "#60a5fa", pts: 10, desc: "Obvious pick", cls: "border-blue-500/30 bg-blue-500/10 text-blue-300" },
+            { label: "Decoy", tier: "decoy" as const, warp: 2.0, color: "#f43f5e", pts: 20, desc: "Clever trap", cls: "border-rose-500/30 bg-rose-500/10 text-rose-300" },
+            { label: "Drifter", tier: "drifter" as const, warp: 2.6, color: "#34d399", pts: 35, desc: "Uncommon", cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" },
+            { label: "Comet", tier: "comet" as const, warp: 4.0, color: "#a78bfa", pts: 60, desc: "Rare cut", cls: "border-violet-500/30 bg-violet-500/10 text-violet-300" },
+            { label: "Nebula", tier: "nebula" as const, warp: 6.0, color: "#fb923c", pts: 85, desc: "Deep cut", cls: "border-orange-500/30 bg-orange-500/10 text-orange-300" },
+            { label: "Googol", tier: "googol" as const, warp: 9.5, color: "#f59e0b", pts: 100, desc: "Ultra-rare / 1st", cls: "border-amber-400/50 bg-amber-500/15 text-amber-300" },
           ].map((t) => (
-            <div
+            <button
               key={t.label}
-              className={`rounded-xl border px-3 py-2.5 ${t.cls}`}
+              type="button"
+              onClick={() => {
+                triggerWarp(t.warp, t.color);
+                if (t.pts >= 60) triggerBurst(t.color, t.pts === 100 ? 52 : 28);
+                soundEngine.playTierReveal(t.tier);
+              }}
+              className={`cursor-pointer rounded-xl border px-3 py-2.5 text-left transition hover:-translate-y-0.5 hover:brightness-110 active:scale-95 ${t.cls}`}
             >
               <div className="font-mono-num text-sm font-bold">
                 {t.pts} pts
               </div>
               <div className="text-xs font-semibold">{t.label}</div>
               <div className="text-[11px] opacity-75">{t.desc}</div>
-            </div>
+            </button>
           ))}
         </div>
       </section>
