@@ -119,9 +119,69 @@ html[data-theme="light"] .cosmic-bg {
   animation: starTwinkle var(--dur, 4s) ease-in-out var(--delay, 0s) infinite;
 }
 
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(34, 211, 238, 0.14),
+    transparent 65%
+  );
+}
+
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
+@keyframes floatReaction {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.7);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-130px) scale(1.3);
+  }
+}
+
+.reaction-float {
+  animation: floatReaction 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes collisionSlam {
+  0% {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.75);
+  }
+  40% {
+    transform: scale(0.96);
+    box-shadow: 0 0 0 18px rgba(244, 63, 94, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0);
+  }
+}
+
+.collision-slam {
+  animation: collisionSlam 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .star-dot {
+  .star-dot,
+  .reaction-float,
+  .collision-slam {
     animation: none !important;
+  }
+  .star-dot {
     opacity: 0.35;
   }
 }
