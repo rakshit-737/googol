@@ -10,12 +10,15 @@ import {
   Flag,
   Infinity as InfinityIcon,
   Layers,
+  Play,
   Share2,
   Sparkles,
   Trophy,
 } from "lucide-react";
 import { AtlasExplorer } from "@/components/atlas/AtlasExplorer";
 import { DisputeModal } from "@/components/disputes/DisputeModal";
+import { useWarp } from "@/components/motion/CosmicCanvas";
+import { FlightReplayModal } from "@/components/results/FlightReplayModal";
 import { TIERS } from "@/lib/engine/constants";
 import { formatPct } from "@/lib/engine/rarity";
 import type { TierId } from "@/lib/types";
@@ -77,7 +80,9 @@ interface SummaryResponse {
 
 export function FlightLogClient({ runId }: { runId: string }) {
   const router = useRouter();
+  const { setAltitude } = useWarp();
   const [data, setData] = useState<SummaryResponse | null>(null);
+  const [replayOpen, setReplayOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -105,6 +110,7 @@ export function FlightLogClient({ runId }: { runId: string }) {
           return;
         }
         setData(json as SummaryResponse);
+        setAltitude(json.run?.distanceExponent ?? 0);
         setLoading(false);
       } catch {
         if (!cancelled) {
@@ -116,8 +122,9 @@ export function FlightLogClient({ runId }: { runId: string }) {
     load();
     return () => {
       cancelled = true;
+      setAltitude(0);
     };
-  }, [runId]);
+  }, [runId, setAltitude]);
 
   async function copyShare() {
     if (!data) return;
@@ -260,6 +267,15 @@ export function FlightLogClient({ runId }: { runId: string }) {
                   Copy Spoiler-Free Share
                 </>
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setReplayOpen(true)}
+              data-testid="replay-flight-btn"
+              className="gold-btn inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition hover:-translate-y-0.5"
+            >
+              <Play className="h-3.5 w-3.5" />
+              Replay Launch Flight
             </button>
             <button
               type="button"
@@ -438,6 +454,21 @@ export function FlightLogClient({ runId }: { runId: string }) {
           );
         })}
       </section>
+
+      {replayOpen && (
+        <FlightReplayModal
+          steps={data.breakdown.map((b) => ({
+            promptIndex: b.promptIndex,
+            promptText: b.promptText,
+            answerLabel: b.submission?.matchedLabel || b.submission?.rawInput || "Stalled",
+            tier: (b.submission?.tier ?? "stall") as TierId,
+            points: b.submission?.points ?? 0,
+            isFirstDiscovery: Boolean(b.submission?.isFirstDiscovery),
+          }))}
+          finalScore={data.run.totalScore}
+          onClose={() => setReplayOpen(false)}
+        />
+      )}
 
       {atlasPromptId && (
         <AtlasExplorer
