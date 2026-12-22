@@ -220,12 +220,58 @@ html[data-theme="light"] .cosmic-bg {
   animation: collisionSlam 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes flameFlicker {
+  0%, 100% { transform: scaleY(1) scaleX(1); opacity: 0.96; }
+  35% { transform: scaleY(1.22) scaleX(0.92); opacity: 1; }
+  65% { transform: scaleY(0.86) scaleX(1.06); opacity: 0.88; }
+}
+
+.rocket-flame {
+  transform-origin: 50% 0%;
+  animation: flameFlicker 0.14s ease-in-out infinite;
+}
+
+@keyframes padSteam {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  25% { opacity: 0.45; }
+  100% { opacity: 0; transform: translate(var(--sx, 14px), -26px) scale(1.65); }
+}
+
+.pad-steam {
+  animation: padSteam 2.4s ease-out var(--delay, 0s) infinite;
+}
+
+@keyframes eqBar {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+.eq-bar {
+  transform-origin: bottom center;
+  animation: eqBar var(--eq-dur, 0.55s) ease-in-out var(--eq-delay, 0s) infinite;
+}
+
+@keyframes barrierFlash {
+  0% { opacity: 0; transform: scaleX(0.2); }
+  20% { opacity: 1; transform: scaleX(1.04); }
+  75% { opacity: 0.95; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+
+.barrier-flash {
+  animation: barrierFlash 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .star-dot,
   .orbit-cw,
   .orbit-ccw,
   .reaction-float,
-  .collision-slam {
+  .collision-slam,
+  .rocket-flame,
+  .pad-steam,
+  .eq-bar,
+  .barrier-flash {
     animation: none !important;
   }
   .star-dot {
