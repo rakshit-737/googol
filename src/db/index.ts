@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
 import * as schema from "./schema";
+import { ensureV2Schema } from "./migrate-v2";
 
 const globalForDb = globalThis as unknown as {
   sqlite?: Database.Database;
@@ -27,6 +28,15 @@ function createSqlite(): Database.Database {
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
   sqlite.pragma("busy_timeout = 5000");
+  // Safely apply v2 tables/columns only when base prompts table exists
+  const hasPrompts = sqlite
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='prompts'",
+    )
+    .get();
+  if (hasPrompts) {
+    ensureV2Schema(sqlite);
+  }
   return sqlite;
 }
 
