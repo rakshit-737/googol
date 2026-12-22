@@ -39,7 +39,7 @@ test.describe("Googol end-to-end flows", () => {
     // On Q1, test a bogus guess to trigger inline rejection + Dispute modal
     const input = page.getByLabel("Your answer");
     await input.fill("qqqnotrealentityzzz");
-    await page.getByRole("button", { name: /Launch/i }).click();
+    await page.getByRole("button", { name: /^Launch$/i }).click();
     await expect(
       page.getByRole("button", { name: /Challenge with Source/i }),
     ).toBeVisible();
@@ -57,9 +57,18 @@ test.describe("Googol end-to-end flows", () => {
     await expect(page.getByText("Challenge Logged")).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
 
-    // Complete all 7 prompts via Skip button so flow stays fast and deterministic
+    // Complete all 7 prompts via Skip button; on Q1 confirm rocket overlay renders & Space skips it!
     for (let i = 0; i < 7; i++) {
       await page.getByRole("button", { name: /Skip/i }).click();
+      if (i === 0) {
+        const overlay = page.getByTestId("rocket-launch-overlay");
+        await expect(overlay).toBeVisible();
+        await page.screenshot({
+          path: "/home/rakshit-737/.gemini/antigravity-cli/brain/4c1bc0dd-c5b4-4a9c-9df2-29c8c4a0ee8e/liftoff-launch-overlay.png",
+        });
+        await page.keyboard.press("Space");
+        await expect(overlay).toBeHidden();
+      }
       const nextBtn =
         i === 6
           ? page.getByRole("button", { name: /View Flight Log & Atlas/i })
@@ -73,6 +82,17 @@ test.describe("Googol end-to-end flows", () => {
     await expect(
       page.getByRole("button", { name: /Copy Spoiler-Free Share/i }),
     ).toBeVisible();
+
+    // Verify Replay Launch Flight montage opens, animates, and closes cleanly
+    await page.getByTestId("replay-flight-btn").click();
+    const replayModal = page.getByTestId("flight-replay-modal");
+    await expect(replayModal).toBeVisible();
+    await page.waitForTimeout(900);
+    await page.screenshot({
+      path: "/home/rakshit-737/.gemini/antigravity-cli/brain/4c1bc0dd-c5b4-4a9c-9df2-29c8c4a0ee8e/liftoff-replay-modal.png",
+    });
+    await page.getByRole("button", { name: /Close launch replay/i }).click();
+    await expect(replayModal).toBeHidden();
 
     // Open Atlas Explorer on Q1 and verify spoiler guard is now lifted + sort works
     await page.getByRole("button", { name: /Explore Atlas/i }).first().click();
@@ -148,13 +168,27 @@ test.describe("Googol end-to-end flows", () => {
     page,
   }) => {
     await page.goto("/");
-    // Open Audio/Music menu and confirm starts muted
+    // Open Flight Audio & FX Control Deck and confirm starts muted + Turbo persists across reload
     await page.getByLabel("Audio & music settings").click();
     await expect(page.getByText("Space Music")).toBeVisible();
+    await expect(page.getByText("Launch FX Speed")).toBeVisible();
+    await page.getByRole("button", { name: "turbo", exact: true }).click();
     await page.getByRole("button", { name: /Sound FX/i }).click();
     await expect(page.getByRole("button", { name: /Sound FX/i })).toContainText("ON");
-    // Toggle back off cleanly
+    await page.screenshot({
+      path: "/home/rakshit-737/.gemini/antigravity-cli/brain/4c1bc0dd-c5b4-4a9c-9df2-29c8c4a0ee8e/liftoff-audio-deck.png",
+    });
+    await page.reload();
+    await page.getByLabel("Audio & music settings").click();
+    const persistedSpeed = await page.evaluate(() => {
+      const raw = localStorage.getItem("googol-fx-settings");
+      return raw ? JSON.parse(raw).launchSpeed : null;
+    });
+    expect(persistedSpeed).toBe("turbo");
+    // Reset cleanly back to muted & cinematic
+    await page.getByRole("button", { name: "cinematic", exact: true }).click();
     await page.getByRole("button", { name: /Sound FX/i }).click();
+    await page.keyboard.press("Escape");
 
     // Go to /auth and register a new account
     await page.goto("/auth");
@@ -167,7 +201,7 @@ test.describe("Googol end-to-end flows", () => {
     });
     await page.getByRole("button", { name: /Create Account/i }).click();
     await page.waitForURL(/\/account/, { timeout: 10000 });
-    await expect(page.getByText("NovaPilot")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "NovaPilot" })).toBeVisible();
 
     // Leaderboard never leaks email addresses
     await page.goto("/leaderboard");
