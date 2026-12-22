@@ -408,22 +408,26 @@ export function PlayArena({ runId }: { runId: string }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10 }}
           transition={{ duration: 0.22 }}
-          className="glass-panel flex flex-col gap-4 rounded-3xl p-6 sm:p-8"
+          className="glass-panel relative overflow-hidden flex flex-col gap-5 rounded-3xl p-6 sm:p-9"
         >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/50 to-transparent"
+          />
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
-            <span className="rounded-full border border-violet-400/30 bg-violet-500/10 px-2.5 py-0.5 text-violet-300">
+            <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 font-semibold text-amber-300">
               {activePrompt.categoryDomain}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-0.5 text-cyan-300">
-              <Globe2 className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[var(--text-muted)]">
+              <Globe2 className="h-3 w-3 text-sky-400" />
               {activePrompt.contract.scope}
             </span>
-            <span className="rounded-full border border-[var(--border)] px-2.5 py-0.5 text-[var(--text-muted)]">
+            <span className="rounded-full border border-white/[0.07] px-2.5 py-0.5 font-mono-num text-[var(--text-soft)]">
               {activePrompt.answerCount} indexed + live Wikidata
             </span>
           </div>
 
-          <h1 className="font-display text-2xl font-bold leading-snug sm:text-3xl">
+          <h1 className="font-display text-3xl font-bold leading-[1.12] sm:text-4xl">
             {activePrompt.promptText}
           </h1>
 
@@ -476,7 +480,7 @@ export function PlayArena({ runId }: { runId: string }) {
                 <button
                   type="submit"
                   disabled={verifying || cooldownActive || !guess.trim()}
-                  className="inline-flex h-13 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-5 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:opacity-45"
+                  className="gold-btn inline-flex h-13 shrink-0 items-center justify-center gap-1.5 rounded-xl px-6 text-sm font-bold transition disabled:opacity-45 disabled:shadow-none"
                 >
                   <Send className="h-4 w-4" />
                   <span className="hidden sm:inline">
