@@ -14,16 +14,19 @@ import {
   Send,
   SkipForward,
   Sparkles,
+  Volume2,
   Wand2,
+  X,
 } from "lucide-react";
 import { DisputeModal } from "@/components/disputes/DisputeModal";
 import { CosmicTrajectoryBar } from "@/components/game/CosmicTrajectoryBar";
 import { TimerRing } from "@/components/game/TimerRing";
 import { useWarp } from "@/components/motion/CosmicCanvas";
+import { RocketLaunchSequence } from "@/components/motion/RocketLaunchSequence";
 import { ScoreOdometer } from "@/components/motion/ScoreOdometer";
 import { soundEngine } from "@/lib/audio";
 import { TIERS } from "@/lib/engine/constants";
-import { formatPct } from "@/lib/engine/rarity";
+import { formatPct, scoreToDistanceExponent } from "@/lib/engine/rarity";
 import type { PublicPrompt, SubmitResult, TierId } from "@/lib/types";
 
 interface RunState {
@@ -48,7 +51,7 @@ interface CompletedStep {
 
 export function PlayArena({ runId }: { runId: string }) {
   const router = useRouter();
-  const { triggerWarp, triggerBurst } = useWarp();
+  const { setAltitude } = useWarp();
   const [loading, setLoading] = useState(true);
   const [rejectShake, setRejectShake] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -65,6 +68,12 @@ export function PlayArena({ runId }: { runId: string }) {
   const [remainingSec, setRemainingSec] = useState(35);
   const [verifying, setVerifying] = useState(false);
   const [lockedResult, setLockedResult] = useState<SubmitResult | null>(null);
+  const [launchingSeq, setLaunchingSeq] = useState<{
+    result: SubmitResult;
+    startScore: number;
+    endScore: number;
+  } | null>(null);
+  const [showAudioHint, setShowAudioHint] = useState(false);
   const [rejectNotice, setRejectNotice] = useState<{
     submissionId: string;
     guess: string;
@@ -123,6 +132,31 @@ export function PlayArena({ runId }: { runId: string }) {
     };
   }, [runId, router]);
 
+  // Keep sky backdrop & adaptive music synced to current altitude score
+  useEffect(() => {
+    const exp = scoreToDistanceExponent(totalScore);
+    setAltitude(exp);
+    soundEngine.setAltitude(exp);
+  }, [totalScore, setAltitude]);
+
+  useEffect(() => {
+    return () => {
+      setAltitude(0);
+      soundEngine.setAltitude(0);
+    };
+  }, [setAltitude]);
+
+  // Show subtle one-time prompt to unlock launch foley & music when muted
+  useEffect(() => {
+    try {
+      const dismissed = sessionStorage.getItem("googol-audio-hint-dismissed") === "1";
+      const st = soundEngine.getState();
+      if (!dismissed && !st.sfxEnabled && !st.musicEnabled) {
+        setShowAudioHint(true);
+      }
+    } catch {}
+  }, []);
+
   // Tab visibility tracking (optional Unassisted badge; non-punitive!)
   useEffect(() => {
     if (!run || run.completedAt || loading) return;
@@ -139,14 +173,16 @@ export function PlayArena({ runId }: { runId: string }) {
 
   const submitAnswer = useCallback(
     async (opts: { isFinalTimeout?: boolean; isSkip?: boolean } = {}) => {
-      if (!run || !activePrompt || verifying || lockedResult) return;
+      if (!run || !activePrompt || verifying || lockedResult || launchingSeq) return;
       const value = guess.trim();
       if (!opts.isFinalTimeout && !opts.isSkip && !value) return;
 
       // Clock pauses immediately when validating begins!
       setVerifying(true);
       setRejectNotice(null);
-      if (!opts.isFinalTimeout && !opts.isSkip) soundEngine.playSubmit();
+      if (!opts.isFinalTimeout && !opts.isSkip) {
+        soundEngine.playIgnitionStart();
+      }
 
       try {
         const res = await fetch(`/api/runs/${runId}/submit`, {
@@ -194,44 +230,20 @@ export function PlayArena({ runId }: { runId: string }) {
           return;
         }
 
-        // Accepted or finalized timeout/skip
+        // Accepted or finalized timeout/skip -> trigger Rocket Launch Sequence!
+        const startScore = totalScore;
         setTotalScore(result.runTotalScore);
         setSteps((prev) => {
           const copy = prev.slice();
           copy[currentIndex] = { tier: result.tier, points: result.points };
           return copy;
         });
-        setLockedResult(result);
         setVerifying(false);
-
-        // Fire cosmic warp streaks, particle bursts & tier harmonic chime!
-        const meta = TIERS[result.tier];
-        soundEngine.playTierReveal(result.tier);
-        const warpIntensity =
-          result.tier === "googol"
-            ? 10
-            : result.tier === "nebula"
-              ? 6.5
-              : result.tier === "comet"
-                ? 4.2
-                : result.tier === "drifter"
-                  ? 2.6
-                  : result.tier === "decoy"
-                    ? 1.8
-                    : 1.1;
-        if (result.accepted) {
-          triggerWarp(warpIntensity, meta.color);
-          if (
-            result.tier === "googol" ||
-            result.tier === "nebula" ||
-            result.tier === "comet"
-          ) {
-            triggerBurst(
-              meta.color,
-              result.tier === "googol" ? 64 : result.tier === "nebula" ? 42 : 28,
-            );
-          }
-        }
+        setLaunchingSeq({
+          result,
+          startScore,
+          endScore: result.runTotalScore,
+        });
       } catch {
         setRejectNotice({
           submissionId: "",
@@ -241,26 +253,26 @@ export function PlayArena({ runId }: { runId: string }) {
         setVerifying(false);
       }
     },
-    [run, activePrompt, verifying, lockedResult, guess, runId, currentIndex, triggerWarp, triggerBurst],
+    [run, activePrompt, verifying, lockedResult, launchingSeq, guess, runId, currentIndex, totalScore],
   );
 
   // Switch music pace dynamically when timer drops under 10s!
   useEffect(() => {
-    if (!run || run.timerSeconds <= 0 || lockedResult || verifying) {
-      soundEngine.setMusicMode("ambient");
+    if (!run || run.timerSeconds <= 0 || lockedResult || verifying || launchingSeq) {
+      soundEngine.setMusicMode(launchingSeq ? "launch" : "ambient");
     } else if (remainingSec <= 10) {
       soundEngine.setMusicMode("urgent");
     } else {
       soundEngine.setMusicMode("play");
     }
     return () => soundEngine.setMusicMode("ambient");
-  }, [run, lockedResult, verifying, remainingSec]);
+  }, [run, lockedResult, verifying, launchingSeq, remainingSec]);
 
-  // Countdown tick (pauses automatically while verifying, locked, or dispute modal open)
+  // Countdown tick (pauses automatically while verifying, launching, locked, or dispute modal open)
   useEffect(() => {
     if (!run || !activePrompt || loading) return;
     if (run.timerSeconds <= 0) return;
-    if (verifying || lockedResult || disputeOpen) return;
+    if (verifying || lockedResult || launchingSeq || disputeOpen) return;
 
     const interval = setInterval(() => {
       setRemainingSec((prev) => {
@@ -282,6 +294,7 @@ export function PlayArena({ runId }: { runId: string }) {
     loading,
     verifying,
     lockedResult,
+    launchingSeq,
     disputeOpen,
     submitAnswer,
   ]);
@@ -307,9 +320,9 @@ export function PlayArena({ runId }: { runId: string }) {
     setRemainingSec(run?.timerSeconds ?? 35);
   }, [lockedResult, router, runId, run]);
 
-  // Keyboard shortcut: Enter advances after reveal
+  // Keyboard shortcut: Enter advances after reveal (disabled while rocket overlay handles skip)
   useEffect(() => {
-    if (!lockedResult || disputeOpen) return;
+    if (!lockedResult || disputeOpen || launchingSeq) return;
     function onKey(e: KeyboardEvent) {
       if (e.key === "Enter") {
         e.preventDefault();
@@ -318,7 +331,7 @@ export function PlayArena({ runId }: { runId: string }) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [lockedResult, disputeOpen, handleAdvance]);
+  }, [lockedResult, disputeOpen, launchingSeq, handleAdvance]);
 
   if (loading) {
     return (
@@ -375,10 +388,45 @@ export function PlayArena({ runId }: { runId: string }) {
         <TimerRing
           remainingSec={remainingSec}
           totalSec={run.timerSeconds}
-          paused={Boolean(lockedResult || disputeOpen)}
+          paused={Boolean(lockedResult || launchingSeq || disputeOpen)}
           verifying={verifying}
         />
       </div>
+
+      {/* Dismissible 1-click Launch Audio unlock hint */}
+      {showAudioHint && currentIndex === 0 && !lockedResult && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-2 text-xs text-cyan-200">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.setSfxEnabled(true);
+              soundEngine.setMusicEnabled(true);
+              soundEngine.playJoin();
+              setShowAudioHint(false);
+              try {
+                sessionStorage.setItem("googol-audio-hint-dismissed", "1");
+              } catch {}
+            }}
+            className="inline-flex items-center gap-2 font-semibold hover:text-white"
+          >
+            <Volume2 className="h-3.5 w-3.5 text-cyan-300" />
+            Turn on Rocket Launch SFX &amp; Adaptive Music
+          </button>
+          <button
+            type="button"
+            aria-label="Dismiss audio hint"
+            onClick={() => {
+              setShowAudioHint(false);
+              try {
+                sessionStorage.setItem("googol-audio-hint-dismissed", "1");
+              } catch {}
+            }}
+            className="rounded p-0.5 text-cyan-300/80 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Logarithmic Cosmic Scale Trajectory */}
       <CosmicTrajectoryBar
@@ -466,7 +514,12 @@ export function PlayArena({ runId }: { runId: string }) {
                   ref={inputRef}
                   type="text"
                   value={guess}
-                  onChange={(e) => setGuess(e.target.value)}
+                  onChange={(e) => {
+                    if (e.target.value.length > guess.length) {
+                      soundEngine.playKeyClick();
+                    }
+                    setGuess(e.target.value);
+                  }}
                   disabled={verifying || cooldownActive}
                   placeholder="Type the rarest valid answer..."
                   autoComplete="off"
@@ -666,6 +719,19 @@ export function PlayArena({ runId }: { runId: string }) {
           )}
         </motion.section>
       </AnimatePresence>
+
+      {launchingSeq && (
+        <RocketLaunchSequence
+          result={launchingSeq.result}
+          startScore={launchingSeq.startScore}
+          endScore={launchingSeq.endScore}
+          onComplete={() => {
+            const done = launchingSeq.result;
+            setLaunchingSeq(null);
+            setLockedResult(done);
+          }}
+        />
+      )}
 
       <DisputeModal
         open={disputeOpen}
