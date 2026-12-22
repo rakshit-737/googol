@@ -19,6 +19,9 @@ import {
 import { DisputeModal } from "@/components/disputes/DisputeModal";
 import { CosmicTrajectoryBar } from "@/components/game/CosmicTrajectoryBar";
 import { TimerRing } from "@/components/game/TimerRing";
+import { useWarp } from "@/components/motion/CosmicCanvas";
+import { ScoreOdometer } from "@/components/motion/ScoreOdometer";
+import { soundEngine } from "@/lib/audio";
 import { TIERS } from "@/lib/engine/constants";
 import { formatPct } from "@/lib/engine/rarity";
 import type { PublicPrompt, SubmitResult, TierId } from "@/lib/types";
@@ -45,7 +48,9 @@ interface CompletedStep {
 
 export function PlayArena({ runId }: { runId: string }) {
   const router = useRouter();
+  const { triggerWarp, triggerBurst } = useWarp();
   const [loading, setLoading] = useState(true);
+  const [rejectShake, setRejectShake] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [run, setRun] = useState<RunState | null>(null);
   const [prompts, setPrompts] = useState<PublicPrompt[]>([]);
@@ -141,6 +146,7 @@ export function PlayArena({ runId }: { runId: string }) {
       // Clock pauses immediately when validating begins!
       setVerifying(true);
       setRejectNotice(null);
+      if (!opts.isFinalTimeout && !opts.isSkip) soundEngine.playSubmit();
 
       try {
         const res = await fetch(`/api/runs/${runId}/submit`, {
@@ -176,6 +182,8 @@ export function PlayArena({ runId }: { runId: string }) {
             guess: value,
             reason: result.reason,
           });
+          setRejectShake((n) => n + 1);
+          soundEngine.playReject();
           setGuess("");
           if (result.cooldownMs) {
             setCooldownActive(true);
@@ -195,6 +203,35 @@ export function PlayArena({ runId }: { runId: string }) {
         });
         setLockedResult(result);
         setVerifying(false);
+
+        // Fire cosmic warp streaks, particle bursts & tier harmonic chime!
+        const meta = TIERS[result.tier];
+        soundEngine.playTierReveal(result.tier);
+        const warpIntensity =
+          result.tier === "googol"
+            ? 10
+            : result.tier === "nebula"
+              ? 6.5
+              : result.tier === "comet"
+                ? 4.2
+                : result.tier === "drifter"
+                  ? 2.6
+                  : result.tier === "decoy"
+                    ? 1.8
+                    : 1.1;
+        if (result.accepted) {
+          triggerWarp(warpIntensity, meta.color);
+          if (
+            result.tier === "googol" ||
+            result.tier === "nebula" ||
+            result.tier === "comet"
+          ) {
+            triggerBurst(
+              meta.color,
+              result.tier === "googol" ? 64 : result.tier === "nebula" ? 42 : 28,
+            );
+          }
+        }
       } catch {
         setRejectNotice({
           submissionId: "",
@@ -204,8 +241,20 @@ export function PlayArena({ runId }: { runId: string }) {
         setVerifying(false);
       }
     },
-    [run, activePrompt, verifying, lockedResult, guess, runId, currentIndex],
+    [run, activePrompt, verifying, lockedResult, guess, runId, currentIndex, triggerWarp, triggerBurst],
   );
+
+  // Switch music pace dynamically when timer drops under 10s!
+  useEffect(() => {
+    if (!run || run.timerSeconds <= 0 || lockedResult || verifying) {
+      soundEngine.setMusicMode("ambient");
+    } else if (remainingSec <= 10) {
+      soundEngine.setMusicMode("urgent");
+    } else {
+      soundEngine.setMusicMode("play");
+    }
+    return () => soundEngine.setMusicMode("ambient");
+  }, [run, lockedResult, verifying, remainingSec]);
 
   // Countdown tick (pauses automatically while verifying, locked, or dispute modal open)
   useEffect(() => {
@@ -337,6 +386,18 @@ export function PlayArena({ runId }: { runId: string }) {
         promptCount={prompts.length}
         currentIndex={currentIndex}
         steps={steps}
+        rareStreak={(() => {
+          let streak = 0;
+          for (let i = steps.length - 1; i >= 0; i--) {
+            const st = steps[i];
+            if (st && (st.tier === "comet" || st.tier === "nebula" || st.tier === "googol")) {
+              streak++;
+            } else if (st) {
+              break;
+            }
+          }
+          return streak;
+        })()}
       />
 
       {/* Prompt Card */}
@@ -386,7 +447,11 @@ export function PlayArena({ runId }: { runId: string }) {
           {/* Input Area OR Reveal Banner */}
           {!lockedResult ? (
             <div className="mt-1 flex flex-col gap-3">
-              <form
+              <motion.form
+                key={rejectShake}
+                initial={rejectShake > 0 ? { x: 0 } : false}
+                animate={rejectShake > 0 ? { x: [-8, 8, -5, 5, 0] } : undefined}
+                transition={{ duration: 0.35 }}
                 onSubmit={(e) => {
                   e.preventDefault();
                   submitAnswer();
@@ -418,7 +483,7 @@ export function PlayArena({ runId }: { runId: string }) {
                     {verifying ? "Checking" : "Launch"}
                   </span>
                 </button>
-              </form>
+              </motion.form>
 
               <div className="flex items-center justify-between text-xs text-[var(--text-soft)]">
                 <span>
@@ -465,12 +530,24 @@ export function PlayArena({ runId }: { runId: string }) {
             </div>
           ) : (
             <motion.div
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="flex flex-col gap-4 rounded-2xl border p-5"
+              initial={
+                lockedResult.isDecoy
+                  ? { opacity: 0, x: -10, scale: 0.96 }
+                  : { opacity: 0, scale: 0.92, y: 10 }
+              }
+              animate={
+                lockedResult.isDecoy
+                  ? { opacity: 1, x: [0, -6, 6, -3, 0], scale: 1 }
+                  : { opacity: 1, scale: 1, y: 0 }
+              }
+              transition={{ type: "spring", stiffness: 280, damping: 20 }}
+              className={`flex flex-col gap-4 rounded-2xl border p-5 ${
+                lockedResult.isDecoy ? "collision-slam" : ""
+              }`}
               style={{
-                borderColor: `${tierMeta!.color}66`,
-                backgroundColor: `${tierMeta!.color}14`,
+                borderColor: `${tierMeta!.color}88`,
+                backgroundColor: `${tierMeta!.color}16`,
+                boxShadow: `0 18px 46px -22px ${tierMeta!.color}77`,
               }}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -504,7 +581,7 @@ export function PlayArena({ runId }: { runId: string }) {
                     className="font-mono-num text-3xl font-extrabold"
                     style={{ color: tierMeta!.color }}
                   >
-                    +{lockedResult.points}
+                    <ScoreOdometer value={lockedResult.points} prefix="+" />
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)]">
                     {lockedResult.zone}
