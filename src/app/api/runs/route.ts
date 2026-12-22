@@ -14,6 +14,7 @@ import {
   getTodayUtc,
   pickUnlimitedPromptIds,
 } from "@/lib/engine/scheduler";
+import { getAuthenticatedUser } from "@/lib/auth/session";
 import {
   getOrCreateSessionId,
   SESSION_COOKIE_CONFIG,
@@ -39,6 +40,8 @@ export async function POST(req: Request) {
     }
 
     const { sessionId, cookieValue } = await getOrCreateSessionId();
+    const auth = await getAuthenticatedUser();
+    const userId = auth?.user.id ?? null;
     const db = getDb();
     const { mode, packId, hardcore } = parsed.data;
     const dateUtc = mode === "daily" ? getTodayUtc() : null;
@@ -77,6 +80,7 @@ export async function POST(req: Request) {
         const newRun = {
           id,
           sessionId,
+          userId,
           mode: "daily",
           dateUtc,
           packId: null,
@@ -127,6 +131,7 @@ export async function POST(req: Request) {
       const newRun = {
         id,
         sessionId,
+        userId,
         mode,
         dateUtc: null,
         packId: mode === "pack" ? (packId ?? null) : null,
