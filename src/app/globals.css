@@ -2,40 +2,40 @@
 
 :root,
 html[data-theme="dark"] {
-  --bg: #060811;
-  --bg-elevated: #0d1221;
-  --bg-card: rgba(13, 18, 33, 0.84);
-  --bg-input: #0a0f1c;
-  --border: rgba(148, 163, 184, 0.16);
-  --border-strong: rgba(148, 163, 184, 0.3);
-  --text: #eef2ff;
-  --text-muted: #94a3b8;
+  --bg: #03050c;
+  --bg-elevated: #0a0f1d;
+  --bg-card: rgba(10, 15, 29, 0.72);
+  --bg-input: rgba(5, 8, 18, 0.9);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text: #f4f6fc;
+  --text-muted: #98a6bf;
   --text-soft: #64748b;
-  --accent-gold: #f59e0b;
-  --accent-cyan: #22d3ee;
+  --accent-gold: #f5b731;
+  --accent-cyan: #38bdf8;
   --accent-rose: #f43f5e;
   --accent-emerald: #34d399;
   --accent-violet: #a78bfa;
-  --shadow-glow: 0 0 60px -15px rgba(34, 211, 238, 0.25);
+  --shadow-glow: 0 24px 64px -28px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   color-scheme: dark;
 }
 
 html[data-theme="light"] {
-  --bg: #f5f7fb;
+  --bg: #f6f7fb;
   --bg-elevated: #ffffff;
   --bg-card: rgba(255, 255, 255, 0.92);
   --bg-input: #f8fafc;
-  --border: rgba(15, 23, 42, 0.12);
-  --border-strong: rgba(15, 23, 42, 0.24);
-  --text: #0f172a;
+  --border: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.2);
+  --text: #0b1020;
   --text-muted: #475569;
   --text-soft: #64748b;
   --accent-gold: #d97706;
-  --accent-cyan: #0891b2;
+  --accent-cyan: #0284c7;
   --accent-rose: #e11d48;
   --accent-emerald: #059669;
   --accent-violet: #7c3aed;
-  --shadow-glow: 0 20px 50px -20px rgba(15, 23, 42, 0.14);
+  --shadow-glow: 0 20px 50px -24px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   color-scheme: light;
 }
 
@@ -55,7 +55,7 @@ html[data-theme="light"] {
   h3,
   .font-display {
     font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.03em;
   }
 
   .font-mono-num {
@@ -64,45 +64,90 @@ html[data-theme="light"] {
   }
 }
 
-/* Subtle cosmic ambient backdrop */
+/* Layered obsidian observatory atmosphere + subtle engineering grid */
 .cosmic-bg {
   background-image:
     radial-gradient(
-      900px 500px at 15% -10%,
-      rgba(34, 211, 238, 0.1),
+      980px 540px at 16% -12%,
+      rgba(56, 189, 248, 0.11),
       transparent 60%
     ),
     radial-gradient(
-      760px 460px at 85% 0%,
-      rgba(245, 158, 11, 0.09),
-      transparent 55%
+      820px 480px at 84% -6%,
+      rgba(245, 183, 49, 0.11),
+      transparent 58%
     ),
     radial-gradient(
-      900px 600px at 50% 110%,
-      rgba(167, 139, 250, 0.08),
+      900px 560px at 50% 108%,
+      rgba(124, 58, 237, 0.08),
       transparent 60%
-    );
+    ),
+    linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 56px 56px, 56px 56px;
 }
 
 html[data-theme="light"] .cosmic-bg {
   background-image:
     radial-gradient(
       900px 500px at 15% -10%,
-      rgba(8, 145, 178, 0.07),
+      rgba(2, 132, 199, 0.07),
       transparent 60%
     ),
     radial-gradient(
       760px 460px at 85% 0%,
       rgba(217, 119, 6, 0.06),
       transparent 55%
-    );
+    ),
+    linear-gradient(rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
 }
 
 .glass-panel {
   background: var(--bg-card);
   border: 1px solid var(--border);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(20px);
   box-shadow: var(--shadow-glow);
+}
+
+.gold-btn {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 55%, #d97706 100%);
+  color: #05070e;
+  box-shadow: 0 12px 34px -10px rgba(245, 183, 49, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.gold-btn:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 16px 40px -10px rgba(245, 183, 49, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+@keyframes orbitSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbitSpinRev {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.orbit-cw {
+  transform-origin: center;
+  animation: orbitSpinSlow 24s linear infinite;
+}
+
+.orbit-ccw {
+  transform-origin: center;
+  animation: orbitSpinRev 34s linear infinite;
 }
 
 @keyframes starTwinkle {
@@ -128,7 +173,7 @@ html[data-theme="light"] .cosmic-bg {
   transition: opacity 0.25s ease;
   background: radial-gradient(
     280px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(34, 211, 238, 0.14),
+    rgba(245, 183, 49, 0.12),
     transparent 65%
   );
 }
@@ -177,6 +222,8 @@ html[data-theme="light"] .cosmic-bg {
 
 @media (prefers-reduced-motion: reduce) {
   .star-dot,
+  .orbit-cw,
+  .orbit-ccw,
   .reaction-float,
   .collision-slam {
     animation: none !important;
