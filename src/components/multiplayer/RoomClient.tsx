@@ -22,11 +22,12 @@ import {
 import { AtlasExplorer } from "@/components/atlas/AtlasExplorer";
 import { TimerRing } from "@/components/game/TimerRing";
 import { useWarp } from "@/components/motion/CosmicCanvas";
+import { RocketSvg } from "@/components/motion/RocketSvg";
 import { ScoreOdometer } from "@/components/motion/ScoreOdometer";
 import { ProbeAvatar } from "@/components/ProbeAvatar";
 import { soundEngine } from "@/lib/audio";
 import { TIERS } from "@/lib/engine/constants";
-import { formatPct } from "@/lib/engine/rarity";
+import { formatPct, scoreToDistanceExponent } from "@/lib/engine/rarity";
 import type { PublicPrompt, TierId } from "@/lib/types";
 
 interface RoomSnapshot {
@@ -103,8 +104,16 @@ interface RoomSnapshot {
 const REACTION_EMOJIS = ["🚀", "🔥", "💀", "🧠", "💥", "🤯"] as const;
 
 export function RoomClient({ code }: { code: string }) {
-  const { triggerWarp, triggerBurst } = useWarp();
+  const {
+    triggerWarp,
+    triggerBurst,
+    triggerSonicBoom,
+    triggerConfetti,
+    triggerShake,
+    setAltitude,
+  } = useWarp();
   const [snap, setSnap] = useState<RoomSnapshot | null>(null);
+  const [collisionOverlay, setCollisionOverlay] = useState<{ label: string } | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -209,6 +218,23 @@ export function RoomClient({ code }: { code: string }) {
     };
   }, [code, fetchSnapshot, addReactionBubble]);
 
+  // Sync ambient sky altitude with viewer score inside room
+  useEffect(() => {
+    if (!snap) return;
+    const myScore = snap.players.find((p) => p.isMe)?.score ?? 0;
+    const maxPossible = Math.max(100, snap.room.totalRounds * 100);
+    const exp = scoreToDistanceExponent(Math.round((myScore / maxPossible) * 700));
+    setAltitude(exp);
+    soundEngine.setAltitude(exp);
+  }, [snap, setAltitude]);
+
+  useEffect(() => {
+    return () => {
+      setAltitude(0);
+      soundEngine.setAltitude(0);
+    };
+  }, [setAltitude]);
+
   // Trigger dramatic animations & SFX on phase transitions!
   useEffect(() => {
     if (!snap) return;
@@ -235,13 +261,20 @@ export function RoomClient({ code }: { code: string }) {
           setRevealedCount((c) => Math.max(c, idx + 1));
           if (res.isCollision) {
             soundEngine.playCollision();
-            triggerWarp(4.5, "#f43f5e");
-            triggerBurst("#f43f5e", 38);
+            setCollisionOverlay({ label: res.matchedLabel || res.rawInput || "Match!" });
+            triggerShake(10);
+            triggerSonicBoom("#f43f5e");
+            triggerWarp(5.5, "#f43f5e");
+            triggerBurst("#f43f5e", 46);
+            setTimeout(() => setCollisionOverlay(null), 900);
           } else {
             soundEngine.playTierReveal(res.finalTier);
             if (res.finalTier === "googol" || res.finalTier === "nebula") {
+              triggerSonicBoom(TIERS[res.finalTier].color);
               triggerWarp(res.finalTier === "googol" ? 10 : 6, TIERS[res.finalTier].color);
               triggerBurst(TIERS[res.finalTier].color, res.finalTier === "googol" ? 60 : 34);
+              triggerShake(res.finalTier === "googol" ? 7 : 4);
+              if (res.finalTier === "googol") triggerConfetti(48);
             }
           }
         }, 400 + idx * 650);
@@ -250,12 +283,14 @@ export function RoomClient({ code }: { code: string }) {
     }
 
     if (prev !== "finished" && cur === "finished") {
-      soundEngine.setMusicMode("ambient");
+      soundEngine.setMusicMode("victory");
       soundEngine.playVictory();
       triggerWarp(8, "#f59e0b");
       triggerBurst("#f59e0b", 72);
+      triggerConfetti(84);
+      triggerShake(6);
     }
-  }, [snap, triggerWarp, triggerBurst]);
+  }, [snap, triggerWarp, triggerBurst, triggerSonicBoom, triggerConfetti, triggerShake]);
 
   // Server-authoritative countdown clock
   useEffect(() => {
@@ -392,6 +427,47 @@ export function RoomClient({ code }: { code: string }) {
 
   return (
     <div className="relative mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 pb-10">
+      {/* Dual-Rocket Supernova Collision Impact Cinematic */}
+      <AnimatePresence>
+        {collisionOverlay && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            data-testid="collision-cinematic"
+            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-rose-950/35"
+          >
+            <motion.div
+              initial={{ x: "-42vw", rotate: 90 }}
+              animate={{ x: "-22px", rotate: 90 }}
+              transition={{ duration: 0.28, ease: "easeIn" }}
+            >
+              <RocketSvg size={54} accentColor="#f43f5e" flameColor="#fb7185" thrust={1} cracked />
+            </motion.div>
+            <motion.div
+              initial={{ x: "42vw", rotate: -90 }}
+              animate={{ x: "22px", rotate: -90 }}
+              transition={{ duration: 0.28, ease: "easeIn" }}
+            >
+              <RocketSvg size={54} accentColor="#f59e0b" flameColor="#f43f5e" thrust={1} cracked />
+            </motion.div>
+            <motion.div
+              initial={{ scale: 0.5, opacity: 0 }}
+              animate={{ scale: [0.5, 1.15, 1], opacity: 1 }}
+              transition={{ delay: 0.24, duration: 0.32 }}
+              className="absolute flex flex-col items-center gap-1 rounded-2xl border border-rose-400 bg-rose-600/95 px-6 py-3 text-center text-white shadow-[0_0_50px_rgba(244,63,94,0.9)]"
+            >
+              <span className="inline-flex items-center gap-1.5 text-lg font-extrabold tracking-widest">
+                <Zap className="h-5 w-5" /> COLLISION! −50%
+              </span>
+              <span className="text-xs font-semibold opacity-90">
+                “{collisionOverlay.label}”
+              </span>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Floating Emoji Reaction Stream */}
       <div
         aria-hidden="true"
@@ -676,7 +752,7 @@ export function RoomClient({ code }: { code: string }) {
                 <button
                   type="button"
                   onClick={() => sendAction({ type: "next_round" })}
-                  className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                  className="shrink-0 whitespace-nowrap rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
                 >
                   {snap.room.currentRound + 1 >= snap.room.totalRounds
                     ? "See Podium →"
@@ -749,6 +825,42 @@ export function RoomClient({ code }: { code: string }) {
           {/* Animated Race Leaderboard */}
           <div className="glass-panel rounded-3xl p-5">
             <h3 className="font-display text-base font-bold">Live Standings</h3>
+            {/* Mini Side-by-Side Altitude Race */}
+            {snap.revealResults.length > 0 && (
+              <div className="relative mt-3 flex items-end justify-around gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-input)] px-3 pb-2 pt-6">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-3 top-3 flex items-center gap-1.5 border-t border-dashed border-amber-400/30 pt-0.5 text-[9px] font-mono-num text-amber-300/60"
+                >
+                  <span>10¹⁰⁰</span>
+                </div>
+                {snap.revealResults.slice(0, 6).map((r, i) => {
+                  const visible = i < revealedCount;
+                  const meta = TIERS[r.finalTier];
+                  const lift = visible ? Math.round((r.finalPoints / 100) * 62) : 0;
+                  return (
+                    <div key={r.identityKey} className="flex flex-col items-center gap-1">
+                      <motion.div
+                        animate={{ y: -lift }}
+                        transition={{ type: "spring", stiffness: 180, damping: 18 }}
+                        className="mt-14"
+                      >
+                        <RocketSvg
+                          size={22}
+                          accentColor={meta.color}
+                          flameColor={meta.color}
+                          thrust={visible && r.finalPoints > 0 ? 0.8 : 0.15}
+                          cracked={r.isCollision}
+                        />
+                      </motion.div>
+                      <span className="max-w-[52px] truncate font-mono-num text-[9px] text-[var(--text-soft)]">
+                        {r.displayName}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <div className="mt-3 flex flex-col gap-2">
               {snap.players.map((p) => (
                 <motion.div
@@ -792,7 +904,16 @@ export function RoomClient({ code }: { code: string }) {
 
       {/* FINISHED PHASE — Galactic Podium */}
       {snap.room.status === "finished" && (
-        <div className="glass-panel flex flex-col gap-6 rounded-3xl p-6 sm:p-8">
+        <div className="glass-panel relative flex flex-col gap-6 overflow-hidden rounded-3xl p-6 sm:p-8">
+          <motion.div
+            aria-hidden="true"
+            initial={{ x: "-120px", y: "60px", rotate: 52, opacity: 0.9 }}
+            animate={{ x: "110%", y: "-90px", rotate: 52, opacity: 0 }}
+            transition={{ duration: 1.4, ease: "easeInOut" }}
+            className="pointer-events-none absolute left-0 top-10 z-10"
+          >
+            <RocketSvg size={44} accentColor="#f5b731" flameColor="#fb923c" thrust={1} stageDetached />
+          </motion.div>
           <div className="text-center">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-300">
               <Trophy className="h-3.5 w-3.5" />
