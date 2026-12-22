@@ -1,37 +1,132 @@
-# Googol (`10¹⁰⁰`) — Rarity Trivia, Without the Broken Lists
+<div align="center">
 
-A free, ad-free daily and unlimited rarity trivia web game engineered to solve the core frustrations players report with Krillion: missing obscure answers, opaque AI-vibe rarity, fragile string matching, US-centric bias, ambiguous category rules, intrusive ads, and paywalled unlimited play.
+<img src="./docs/assets/banner.svg" alt="Googol (10^100) — Verified Rarity Trivia" width="100%" />
 
-## Quick Start
+# GOOGOL (`10¹⁰⁰`)
+
+**Go deeper than the crowd. Actually get credited for it.**
+
+A free, ad-free daily and unlimited rarity trivia game engineered to fix the core frustrations players report with Krillion — powered by **3-tier Wikidata verification**, **transparent Empirical Bayes scoring**, **forgiving matching**, and **global-first datasets**.
+
+[![Docs Site](https://img.shields.io/badge/Docs-rakshit--737.github.io%2Fgoogol-22d3ee?style=for-the-badge&logo=githubpages&logoColor=060811)](https://rakshit-737.github.io/googol/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=for-the-badge)](./LICENSE)
+[![Next.js 15](https://img.shields.io/badge/Next.js-15.5-000000?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![Deploy with Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?style=for-the-badge&logo=vercel)](https://vercel.com/new/clone?repository-url=https://github.com/rakshit-737/googol)
+
+[Interactive Docs & Rarity Lab](https://rakshit-737.github.io/googol/) · [How the Math Works](#empirical-bayes-rarity-math) · [Screenshots](#screenshots) · [Vercel Hosting Guide](#deploying-on-vercel) · [v2 Roadmap](#roadmap-v2)
+
+</div>
+
+---
+
+## Why Googol?
+
+Built directly around recurring player complaints from `r/Krillion` and web reviews:
+
+| Area | Common Frustration | Googol's Fix |
+| :--- | :--- | :--- |
+| **Obscure Answers** | Valid niche picks rejected (*"Expertise Curse"*) | **Live Wikidata claim traversal** (clock paused!) + **1-click source disputes** with retroactive points |
+| **Rarity Fairness** | Opaque AI vibes & one handpicked top answer | **Empirical Bayes math** blending Wikimedia pageviews, global sitelinks & live crowd picks — *any* ultra-rare pick can hit **100 pts** |
+| **String Matching** | Fails on leading `"The"`, accents, plurals & typos | NFKC/diacritic folding, article stripping, **7,301 aliases** & number-safe Damerau-Levenshtein recovery |
+| **Cultural Bias** | Heavy US skew & unfair regional rarity | Multi-language Wikidata sitelinks curb English bias; regional packs stay opt-in |
+| **Rules Clarity** | Ambiguous granularity & sarcastic *"Too Clever"* | **Category Contract Chips** on every prompt + transparent **Decoy** spike detection |
+| **Timer & UX** | 25s pressure, lag misses & expanding ads | **35s default** (+ Zen Untimed & 20s Hardcore), validation clock-freeze, **zero ads** |
+| **Replayability** | Paywalled Unlimited & no answer sorting | **100% free Unlimited**, **6 free packs**, & sortable/searchable **Atlas Explorer** |
+
+---
+
+## Cosmic Scale Tiers
+
+Each run serves **7 open-ended prompts** (max **700 pts** → **Googol Horizon `10¹⁰⁰`**):
+
+| Tier | Points | Cosmic Zone | Criteria |
+| :--- | ---: | :--- | :--- |
+| **Stall** | `0` | Launch Pad | Timeout, skip, or unverified guess |
+| **Echo** | `10` | Low Orbit | Popular surface answer (`effectiveFreq ≥ 4.5%`) |
+| **Decoy** | `20` | Lunar Trap | Crowd spike trap (`crowdShare ≥ 3 × priorFreq && ≥ 4.5%`) |
+| **Drifter** | `35` | Asteroid Belt | Solid uncommon pull (`1.5% ≤ effectiveFreq < 4.5%`) |
+| **Comet** | `60` | Kuiper Rim | Rare cut (`0.45% ≤ effectiveFreq < 1.5%`) |
+| **Nebula** | `85` | Deep Space | Deep cut (`0.12% ≤ effectiveFreq < 0.45%`) |
+| **One in a Googol** | `100` | Googol Horizon | Ultra-rare (`< 0.12%`) **or** verified **First Discovery** |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Next.js 15 App Router UI"] --> API["Route Handlers + Zod"]
+    API --> T1["Tier 1: Local Atlas (<5ms)<br/>NFKC · Aliases · Fuzzy"]
+    T1 -->|miss| T2["Tier 2: Live Wikidata REST<br/>P31/P279/P171 (Clock Paused)"]
+    T2 -->|miss| D["Tier 3: Source Dispute Queue<br/>(Retroactive Score Awards)"]
+    T1 & T2 --> R["Empirical Bayes Rarity Engine<br/>(Sitelinks + Pageviews + Crowd)"]
+    R --> DB[("SQLite (dev)<br/>Turso / Neon Postgres (prod)")]
+```
+
+### Empirical Bayes Rarity Math
+
+```text
+familiarity   = 0.45 * log10(effective_pageviews + 1)
+              + 2.15 * log10(wikidata_sitelinks + 1)
+
+effectiveFreq = (α * priorFreq + crowdCount) / (α + totalPlays)   # α = 40
+```
+
+- At **0 plays**, scores remain fair using global multi-language Wikidata sitelinks (missing pageviews are imputed smoothly so globally famous entities like *France* or *Ireland* never falsely score rare).
+- At **scale**, live crowd frequencies naturally take over — and **Decoy** traps expose answers that spike far above baseline.
+- Try the live sliders in the **[Interactive Rarity Lab](https://rakshit-737.github.io/googol/#simulator)**.
+
+---
+
+## Screenshots
+
+| Launch Hub | Play Arena & Inline Disputes |
+| :---: | :---: |
+| <img src="./docs/assets/shot-home.png" alt="Googol Launch Hub" width="100%" /> | <img src="./docs/assets/shot-play.png" alt="Googol Play Arena" width="100%" /> |
+
+| The Atlas Explorer | Flight Log Recap |
+| :---: | :---: |
+| <img src="./docs/assets/shot-atlas.png" alt="The Atlas Explorer" width="100%" /> | <img src="./docs/assets/shot-results.png" alt="Flight Log Recap" width="100%" /> |
+
+---
+
+## Dataset
+
+Built via [`scripts/build_wikidata_seed.py`](./scripts/build_wikidata_seed.py) from live Wikipedia & Wikidata REST APIs and disambiguation-audited:
+
+- **6 Free Packs:** *World Geography*, *Nature & Life*, *Global Table*, *Cosmos & Science*, *Arts, Games & Myth*, plus opt-in regional *Asia Spotlight*
+- **45 Prompts** across 9 domains
+- **3,460 Verified Answers** & **7,301 Searchable Aliases**
+
+---
+
+## Quick Start (Local)
 
 ```bash
+git clone https://github.com/rakshit-737/googol.git
+cd googol
 pnpm install
 cp .env.example .env.local
 pnpm db:seed        # seeds data/googol.db from data/seed/googol_seed.json
 pnpm dev            # http://localhost:3000
 ```
 
-## Key Commands
+### Scripts
 
-| Command | Purpose |
+| Command | Description |
 | :--- | :--- |
-| `pnpm dev` | Start Next.js dev server |
-| `pnpm build && pnpm start` | Production build & server |
-| `pnpm seed:build` | Rebuild `data/seed/googol_seed.json` from Wikipedia & Wikidata REST APIs |
-| `pnpm db:seed` | Seed/refresh SQLite database (idempotent) |
-| `pnpm typecheck` | Run `tsc --noEmit` |
+| `pnpm dev` | Start Next.js development server |
+| `pnpm build && pnpm start` | Build and serve production bundle |
+| `pnpm seed:build` | Rebuild `data/seed/googol_seed.json` from Wikimedia REST APIs |
+| `pnpm db:seed` | Idempotently seed SQLite database & rebuild alias index |
+| `pnpm typecheck` | Run TypeScript type check (`tsc --noEmit`) |
 | `pnpm lint` | Run ESLint |
-| `pnpm test` | Run Vitest unit & integration tests |
-| `pnpm test:e2e` | Run Playwright end-to-end tests |
+| `pnpm test` | Run Vitest unit & integration suite |
+| `pnpm test:e2e` | Run Playwright end-to-end suite (desktop + `390×844` mobile) |
 
-## Architecture Highlights
+### Dispute Moderation API
 
-- **3-Tier Hybrid Validation Engine (`src/lib/engine/validator.ts`)**:
-  1. *Tier 1 (`<5ms`)*: Unicode/diacritic folding, leading-article stripping, plural/singular variants, 7,301 Wikidata aliases, and length-scaled Damerau-Levenshtein typo tolerance (numbers protected).
-  2. *Tier 2 (Clock Paused)*: Live Wikidata REST entity lookup + `P31/P279/P171` claim traversal (`src/lib/engine/wikidata.ts`) with SQLite response caching and Wikimedia pageview lookup. Valid discoveries are persisted permanently as **First Discoveries (100 pts)**.
-  3. *Tier 3*: Pluggable grounded verifier interface (`src/lib/engine/judge-adapter.ts`, disabled by default with `noopJudge` so v1 runs at $0 cost with zero hallucinations).
-- **Transparent Empirical Bayes Rarity (`src/lib/engine/rarity.ts`)**: Blends global multi-language Wikidata sitelinks and Wikimedia pageviews with live crowd frequencies (`α = 40`), with transparent **Decoy** spike detection (`crowdShare >= 3 × priorFreq && >= 4.5%`).
-- **Source-Backed Disputes (`/api/disputes` & `/api/admin/disputes/[id]`)**: Players attach an `https://` source URL to challenge any rejected/missed answer. Admin approval inserts the answer permanently and retroactively updates the player's submission, run total, and probe unlocks:
+Players can challenge any rejected/missed answer with an `https://` reference URL. Approving a dispute adds the answer permanently to the Atlas and retroactively recalculates the player's run total and probe unlocks:
 
 ```bash
 curl -X PATCH http://localhost:3000/api/admin/disputes/<DISPUTE_ID> \
@@ -40,9 +135,32 @@ curl -X PATCH http://localhost:3000/api/admin/disputes/<DISPUTE_ID> \
   -d '{"status":"approved","canonicalLabel":"Example","reviewerNote":"Verified source"}'
 ```
 
-## Dataset
+---
 
-Built from live Wikimedia REST APIs via `scripts/build_wikidata_seed.py`:
-- **6 free packs** (5 global daily-eligible + 1 opt-in regional *Asia Spotlight*)
-- **45 prompts** across Geography, Nature, Food, Science, Tech, Arts & Music, Sports & Games, History, and Language
-- **3,460 answers** & **7,301 aliases** (disambiguation-audited, zero US-only bias)
+## Deploying on Vercel
+
+This repo includes [`vercel.json`](./vercel.json) with strict security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
+
+1. Import `rakshit-737/googol` into [Vercel](https://vercel.com/new).
+2. Configure environment variables from [`.env.example`](./.env.example):
+   - `SESSION_SECRET` — long random string for HMAC session cookies
+   - `ADMIN_REVIEW_TOKEN` — strong token protecting `/api/admin/disputes/[id]`
+   - `ENABLE_LIVE_WIKIDATA=true` — enables Tier 2 live Wikidata discovery
+   - `WIKIDATA_USER_AGENT` — descriptive User-Agent per Wikimedia policy
+3. **Production persistence note:** Local SQLite (`file:./data/googol.db`) is great for local dev, while Vercel serverless filesystems are ephemeral. For persistent live crowd stats, streaks, and disputes on Vercel, swap the Drizzle adapter to **Turso (LibSQL)** or **Neon Postgres** (planned cleanly in v2).
+
+---
+
+## Roadmap (v2 — Vercel-Native)
+
+- **Phase A — Cinematic Motion & Audio:** 60fps `<canvas>` warp starfield scaled by rarity tier, particle bursts, curved orbital probe trajectory, odometer roll counters, and zero-MP3 procedural Web Audio SFX.
+- **Phase B — Email + Password Auth:** Node `crypto.scrypt` hashing (zero native addons on Vercel), opaque SHA-256 hashed DB sessions, email verification & reset via Resend, rate limits, CSRF checks, and automatic guest-progress migration.
+- **Phase C — Supernova Rooms (Simultaneous Multiplayer):** Vercel-native realtime via signed **Ably / Pusher** channels, live typing/locked presence, **Collision Mode** penalties, sequential reveal flips, animated Race Leaderboard, and Galactic Podium.
+- **Phase D — Verified Global Leaderboards & Cloud DB:** Daily #, All-Time Best, Streaks & First Discoveries backed by Turso LibSQL / Neon Postgres + Upstash Redis.
+
+---
+
+## License & Attribution
+
+- **Source Code:** [MIT License](./LICENSE) — Copyright © 2026 Rakshit (`rakshit-737`).
+- **Seed Data:** Structured entity metadata from [Wikidata](https://www.wikidata.org/) (**CC0 1.0**); short descriptions & pageviews from [Wikimedia / Wikipedia](https://www.wikipedia.org/) (**CC BY-SA 4.0**).
