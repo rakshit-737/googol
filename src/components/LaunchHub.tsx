@@ -20,6 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useWarp } from "@/components/motion/CosmicCanvas";
+import { RocketSvg } from "@/components/motion/RocketSvg";
 import { ScoreOdometer } from "@/components/motion/ScoreOdometer";
 import { SpotlightCard } from "@/components/motion/SpotlightCard";
 import { soundEngine } from "@/lib/audio";
@@ -102,7 +103,14 @@ export function LaunchHub({
   todayDailyRunId,
 }: LaunchHubProps) {
   const router = useRouter();
-  const { triggerWarp, triggerBurst } = useWarp();
+  const {
+    triggerWarp,
+    triggerBurst,
+    triggerSonicBoom,
+    triggerSmokePlume,
+    triggerConfetti,
+    triggerShake,
+  } = useWarp();
   const [loadingMode, setLoadingMode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeSample, setActiveSample] = useState(SAMPLE_PICKS[3]);
@@ -127,7 +135,9 @@ export function LaunchHub({
         setLoadingMode(null);
         return;
       }
-      triggerWarp(4.5, "#f5b731");
+      triggerWarp(6, "#f5b731");
+      triggerSmokePlume(0.5, 0.85, 24);
+      triggerShake(4);
       if (data.run?.completedAt) {
         router.push(`/results/${data.run.id}`);
       } else {
@@ -288,6 +298,42 @@ export function LaunchHub({
             </g>
           </svg>
 
+          {/* Idle steaming launchpad gantry accent */}
+          <div className="mb-3 flex items-end gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3">
+            <div className="relative flex flex-col items-center">
+              <span
+                aria-hidden="true"
+                className="pad-steam absolute bottom-0 left-1 h-4 w-4 rounded-full bg-slate-200/40 blur-sm"
+                style={{ "--sx": "-18px", "--delay": "0s" } as React.CSSProperties}
+              />
+              <span
+                aria-hidden="true"
+                className="pad-steam absolute bottom-0 right-1 h-4 w-4 rounded-full bg-amber-100/40 blur-sm"
+                style={{ "--sx": "18px", "--delay": "0.9s" } as React.CSSProperties}
+              />
+              <motion.div
+                animate={{ y: [0, -2, 0] }}
+                transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
+              >
+                <RocketSvg
+                  size={34}
+                  accentColor={activeSample.color}
+                  flameColor={activeSample.color}
+                  thrust={activeSample.pts >= 60 ? 0.55 : 0.25}
+                />
+              </motion.div>
+            </div>
+            <div className="min-w-0 flex-1 text-left">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                Pad Ready · T-0
+              </div>
+              <div className="mt-0.5 text-xs text-[var(--text-muted)]">
+                Pick a sample below to fire its engine burst &amp; rarity chime.
+              </div>
+            </div>
+          </div>
+
           <div className="relative z-10">
             <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-[var(--text-soft)]">
               <span>Try How Scoring Works</span>
@@ -307,8 +353,14 @@ export function LaunchHub({
                     onClick={() => {
                       setActiveSample(pick);
                       triggerWarp(pick.warp, pick.color);
+                      triggerSmokePlume(0.65, 0.45, 14);
                       if (pick.pts >= 60) {
+                        triggerSonicBoom(pick.color);
                         triggerBurst(pick.color, pick.pts === 100 ? 48 : 26);
+                      }
+                      if (pick.pts === 100) {
+                        triggerConfetti(36);
+                        triggerShake(5);
                       }
                       soundEngine.playTierReveal(
                         pick.id === "pizza"
@@ -482,7 +534,14 @@ export function LaunchHub({
               type="button"
               onClick={() => {
                 triggerWarp(t.warp, t.color);
-                if (t.pts >= 60) triggerBurst(t.color, t.pts === 100 ? 52 : 28);
+                if (t.pts >= 60) {
+                  triggerSonicBoom(t.color);
+                  triggerBurst(t.color, t.pts === 100 ? 52 : 28);
+                }
+                if (t.pts === 100) {
+                  triggerConfetti(42);
+                  triggerShake(5);
+                }
                 soundEngine.playTierReveal(t.tier);
               }}
               className="group rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-3 text-left transition hover:-translate-y-0.5 hover:bg-white/[0.06] active:scale-95"
