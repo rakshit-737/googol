@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Googol (10¹⁰⁰) — Verified Rarity Trivia Documentation</title>
+    <meta
+      name="description"
+      content="Explore Googol (10¹⁰⁰): the open-source rarity trivia game engineered with 3-tier Wikidata verification, transparent Empirical Bayes scoring, zero ads, free Unlimited play, and Vercel-ready architecture."
+    />
+    <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <canvas id="warp-canvas" aria-hidden="true"></canvas>
+    <div class="nebula-overlay" aria-hidden="true"></div>
+
+    <div class="site-shell">
+      <header class="topbar">
+        <div class="container topbar-inner">
+          <a href="#top" class="brand">
+            <img src="./assets/icon.svg" alt="Googol logo" class="brand-mark" />
+            <span class="brand-name">GOOGOL</span>
+            <span class="brand-exp mono">10¹⁰⁰</span>
+          </a>
+
+          <nav class="nav-links" aria-label="Primary sections">
+            <a href="#tiers">Tiers</a>
+            <a href="#compare">Why Googol</a>
+            <a href="#engine">Engine</a>
+            <a href="#simulator">Rarity Lab</a>
+            <a href="#gallery">Screenshots</a>
+            <a href="#packs">Packs</a>
+            <a href="#roadmap">v2 Roadmap</a>
+          </nav>
+
+          <div class="nav-actions">
+            <button
+              id="theme-toggle"
+              class="icon-btn"
+              type="button"
+              aria-label="Toggle color theme"
+              title="Toggle dark/light theme"
+            >
+              <span id="theme-icon" aria-hidden="true">☀</span>
+            </button>
+            <a
+              class="btn btn-ghost"
+              style="padding: 0.45rem 0.9rem; font-size: 0.82rem"
+              href="https://github.com/rakshit-737/googol"
+              target="_blank"
+              rel="noreferrer"
+            >
+              GitHub ↗
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main id="top">
+        <!-- Hero -->
+        <section class="hero container">
+          <div class="hero-pill">
+            <span class="dot-live"></span>
+            <span>Open Source · MIT License · Zero Ads · Vercel-Ready</span>
+          </div>
+
+          <h1>
+            Go deeper than the crowd.
+            <span class="gradient-text">Actually get credited for it.</span>
+          </h1>
+
+          <p class="hero-sub">
+            <strong>Googol (10¹⁰⁰)</strong> is a daily and unlimited rarity trivia game
+            built from the ground up to fix what frustrated players about Krillion —
+            replacing opaque AI answer lists and paywalls with
+            <strong>3-tier Wikidata verification</strong>,
+            <strong>Empirical Bayes rarity math</strong>,
+            <strong>global-first fairness</strong>, and a
+            <strong>full interactive Atlas explorer</strong>.
+          </p>
+
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="#simulator">Try Interactive Rarity Lab</a>
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/rakshit-737/googol"
+              target="_blank"
+              rel="noreferrer"
+            >
+              View Source on GitHub
+            </a>
+            <a class="btn btn-ghost" href="#deploy">Run / Deploy on Vercel</a>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi card-hover">
+              <div class="kpi-val mono">6</div>
+              <div class="kpi-label">Free Packs</div>
+            </div>
+            <div class="card kpi card-hover">
+              <div class="kpi-val mono">45</div>
+              <div class="kpi-label">Verified Prompts</div>
+            </div>
+            <div class="card kpi card-hover">
+              <div class="kpi-val mono" style="color: var(--gold)">3,460</div>
+              <div class="kpi-label">Seeded Answers</div>
+            </div>
+            <div class="card kpi card-hover">
+              <div class="kpi-val mono" style="color: var(--cyan)">7,301</div>
+              <div class="kpi-label">Searchable Aliases</div>
+            </div>
+            <div class="card kpi card-hover">
+              <div class="kpi-val mono" style="color: var(--emerald)">$0</div>
+              <div class="kpi-label">Ads &amp; Paywalls</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Cosmic Tiers with Interactive Warp Preview -->
+        <section id="tiers" class="section container reveal">
+          <div class="section-head">
+            <span class="eyebrow gold">Click Any Tier to Preview Warp Speed</span>
+            <h2>Cosmic Scale Scoring (0 → 700 pts)</h2>
+            <p>
+              Each run serves 7 open-ended prompts. Rarer valid answers launch your probe
+              farther along a logarithmic <span class="mono">10⁰ → 10¹⁰⁰</span> horizon.
+              Multiple verified deep cuts can earn <strong>One in a Googol</strong> — never
+              locked to a single handpicked word.
+            </p>
+          </div>
+
+          <div class="tier-grid">
+            <button class="tier-btn" type="button" data-warp="1.2" data-color="#60a5fa" style="--tier-color: #60a5fa">
+              <span class="tier-pts mono">10 pts</span>
+              <span class="tier-name">Echo</span>
+              <span class="tier-zone">Low Orbit</span>
+              <span class="tier-hint">Obvious surface pick (≥4.5%)</span>
+            </button>
+            <button class="tier-btn" type="button" data-warp="1.8" data-color="#f43f5e" style="--tier-color: #f43f5e">
+              <span class="tier-pts mono">20 pts</span>
+              <span class="tier-name">Decoy</span>
+              <span class="tier-zone">Lunar Trap</span>
+              <span class="tier-hint">Crowd spike trap (≥3× baseline)</span>
+            </button>
+            <button class="tier-btn" type="button" data-warp="2.5" data-color="#34d399" style="--tier-color: #34d399">
+              <span class="tier-pts mono">35 pts</span>
+              <span class="tier-name">Drifter</span>
+              <span class="tier-zone">Asteroid Belt</span>
+              <span class="tier-hint">Uncommon pull (1.5–4.5%)</span>
+            </button>
+            <button class="tier-btn" type="button" data-warp="3.8" data-color="#a78bfa" style="--tier-color: #a78bfa">
+              <span class="tier-pts mono">60 pts</span>
+              <span class="tier-name">Comet</span>
+              <span class="tier-zone">Kuiper Rim</span>
+              <span class="tier-hint">Rare cut (0.45–1.5%)</span>
+            </button>
+            <button class="tier-btn" type="button" data-warp="5.5" data-color="#fb923c" style="--tier-color: #fb923c">
+              <span class="tier-pts mono">85 pts</span>
+              <span class="tier-name">Nebula</span>
+              <span class="tier-zone">Deep Space</span>
+              <span class="tier-hint">Deep cut (0.12–0.45%)</span>
+            </button>
+            <button class="tier-btn" type="button" data-warp="9" data-color="#f59e0b" style="--tier-color: #f59e0b">
+              <span class="tier-pts mono">100 pts</span>
+              <span class="tier-name">One in a Googol</span>
+              <span class="tier-zone">Googol Horizon</span>
+              <span class="tier-hint">Ultra-rare / First Discovery</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Comparison Matrix -->
+        <section id="compare" class="section container reveal">
+          <div class="section-head">
+            <span class="eyebrow">Built From Real Community Feedback</span>
+            <h2>Every Major Krillion Pain Point, Engineered Out</h2>
+            <p>
+              Designed directly around recurring discussions from <span class="mono">r/Krillion</span>
+              and player reviews: missing obscure answers, opaque rarity vibes, US skew,
+              brittle matching, lag misses, and paywalled replayability.
+            </p>
+          </div>
+
+          <div class="card compare-wrap">
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th>Area</th>
+                  <th>Common Complaint</th>
+                  <th>How Googol Solves It</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Obscure Answers</strong></td>
+                  <td class="bad-tag">“Answer not found” punishes deep expertise</td>
+                  <td class="good-tag">Live Wikidata claim check (clock paused) + 1-click source disputes with retroactive scoring</td>
+                </tr>
+                <tr>
+                  <td><strong>Rarity Fairness</strong></td>
+                  <td class="bad-tag">Opaque AI vibes &amp; single handpicked winner</td>
+                  <td class="good-tag">Transparent Empirical Bayes blend of Wikimedia pageviews, sitelinks &amp; live crowd counts</td>
+                </tr>
+                <tr>
+                  <td><strong>String Matching</strong></td>
+                  <td class="bad-tag">Fails on leading “The”, accents, plurals &amp; typos</td>
+                  <td class="good-tag">NFKC folding, article stripping, 7,301 aliases &amp; number-safe Damerau-Levenshtein recovery</td>
+                </tr>
+                <tr>
+                  <td><strong>Cultural Scope</strong></td>
+                  <td class="bad-tag">Heavy US bias &amp; unfair non-US rarity</td>
+                  <td class="good-tag">Multi-language Wikidata sitelinks curb English bias; regional packs stay clearly opt-in</td>
+                </tr>
+                <tr>
+                  <td><strong>Category Rules</strong></td>
+                  <td class="bad-tag">Inconsistent granularity &amp; confusing “Too Clever”</td>
+                  <td class="good-tag">Explicit Category Contract Chips on every prompt + transparent Decoy spike formula</td>
+                </tr>
+                <tr>
+                  <td><strong>Timer &amp; UX</strong></td>
+                  <td class="bad-tag">25s pressure, lag misses &amp; expanding ads</td>
+                  <td class="good-tag">35s default (+ Zen Untimed &amp; 20s Hardcore), validation clock-freeze, zero ads</td>
+                </tr>
+                <tr>
+                  <td><strong>Replay &amp; Review</strong></td>
+                  <td class="bad-tag">Paywalled Unlimited &amp; no answer sorting</td>
+                  <td class="good-tag">100% free Unlimited, 6 free packs &amp; sortable/searchable Atlas Explorer</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 3-Tier Validation Engine -->
+        <section id="engine" class="section container reveal">
+          <div class="section-head">
+            <span class="eyebrow">Architecture Deep Dive</span>
+            <h2>The 3-Tier Hybrid Validation Engine</h2>
+            <p>
+              Click each stage to inspect how Googol validates answers with speed, factual
+              grounding, and zero ungrounded LLM hallucinations.
+            </p>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="Validation tiers">
+            <button class="tab-btn active" type="button" data-engine="t1">Tier 1 · Local Atlas (&lt;5ms)</button>
+            <button class="tab-btn" type="button" data-engine="t2">Tier 2 · Live Wikidata (Clock Paused)</button>
+            <button class="tab-btn" type="button" data-engine="t3">Tier 3 · Source Disputes (Retroactive)</button>
+          </div>
+
+          <div class="card engine-panel" id="engine-panel">
+            <div>
+              <span class="eyebrow gold" id="engine-eyebrow">Stage 1 · Instant Deterministic Match</span>
+              <h3 id="engine-title" style="font-size: 1.55rem; margin-top: 0.45rem">
+                Canonicalizer, Aliases &amp; Forgiving Fuzzy Recovery
+              </h3>
+              <p id="engine-desc" style="color: var(--muted); margin-top: 0.7rem">
+                Every guess runs through Unicode NFKC + diacritic folding, leading-article
+                stripping (preserving titles like “The The”), conservative plural variants
+                (protecting proper nouns like Mars and Platypus), 7,301 Wikidata aliases,
+                and length-scaled Damerau-Levenshtein typo tolerance — with numeric tokens
+                protected so “Apollo 11” never matches “Apollo 13”.
+              </p>
+              <ul id="engine-bullets" style="padding-left: 1.15rem; color: var(--muted); font-size: 0.9rem">
+                <li><strong>&lt;5ms latency</strong> inside indexed SQLite/Turso tables</li>
+                <li><strong>99.3% verified QIDs</strong> with disambiguation hygiene pass</li>
+                <li>Shows clear match note when a typo or alias is recovered</li>
+              </ul>
+            </div>
+            <pre class="code-block mono" id="engine-code">"The Platipus"
+  → normalizeInput()   → "platipus"
+  → alias lookup       → miss
+  → fuzzy (dist ≤ 1)   → "platypus" (Q15343)
+  → result: ACCEPTED · Typo recovered ✓</pre>
+          </div>
+        </section>
+
+        <!-- Interactive Empirical Bayes Rarity Simulator -->
+        <section id="simulator" class="section container reveal">
+          <div class="section-head">
+            <span class="eyebrow gold">Interactive Math Lab</span>
+            <h2>Live Empirical Bayes Rarity Simulator</h2>
+            <p>
+              Tweak real inputs using the exact formula from
+              <span class="mono">src/lib/engine/rarity.ts</span>. See how Googol balances
+              day-one cold start with live crowd behavior — and detects Decoy traps automatically.
+            </p>
+          </div>
+
+          <div class="card sim-grid">
+            <div>
+              <div class="presets">
+                <button class="preset-btn active" type="button" data-preset="france">France (Echo)</button>
+                <button class="preset-btn" type="button" data-preset="platypus">Platypus (Decoy Spike!)</button>
+                <button class="preset-btn" type="button" data-preset="okapi">Okapi (Comet)</button>
+                <button class="preset-btn" type="button" data-preset="egusi">Egusi (Nebula)</button>
+                <button class="preset-btn" type="button" data-preset="discovery">First Discovery (Googol!)</button>
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sim-prior">Baseline Prior Familiarity (<span class="mono">priorFreq</span>)</label>
+                  <span id="sim-prior-val" class="mono">7.5%</span>
+                </div>
+                <input id="sim-prior" type="range" min="0.02" max="20" step="0.02" value="7.5" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sim-plays">Total Prompt Plays (<span class="mono">totalPlays</span>)</label>
+                  <span id="sim-plays-val" class="mono">100</span>
+                </div>
+                <input id="sim-plays" type="range" min="0" max="500" step="5" value="100" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-head">
+                  <label for="sim-crowd">Crowd Picks for This Answer (<span class="mono">crowdCount</span>)</label>
+                  <span id="sim-crowd-val" class="mono">10</span>
+                </div>
+                <input id="sim-crowd" type="range" min="0" max="150" step="1" value="10" />
+              </div>
+
+              <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--muted); cursor: pointer">
+                <input id="sim-discovery" type="checkbox" />
+                <span>Simulate unpicked verified live Wikidata entity (First Discovery)</span>
+              </label>
+
+              <pre class="code-block mono" style="margin-top: 1.15rem">effectiveFreq = (α × priorFreq + crowdCount) / (α + totalPlays)
+α = 40  ·  Decoy when crowdShare ≥ 3 × priorFreq &amp;&amp; ≥ 4.5%</pre>
+            </div>
+
+            <div class="sim-output" id="sim-output">
+              <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem">
+                  <span class="sim-badge" id="sim-badge">Echo · +10 pts</span>
+                  <span class="mono" style="font-size: 0.8rem; color: var(--soft)" id="sim-zone">Low Orbit</span>
+                </div>
+                <h3 id="sim-headline" style="font-size: 1.45rem; margin-top: 0.8rem">
+                  Popular surface answer
+                </h3>
+                <p id="sim-reason" style="font-size: 0.88rem; color: var(--muted); margin: 0.35rem 0 0"></p>
+              </div>
+
+              <div class="sim-metrics">
+                <div class="sim-metric">
+                  <div class="lbl">Effective Rarity</div>
+                  <div class="val mono" id="sim-eff">—</div>
+                </div>
+                <div class="sim-metric">
+                  <div class="lbl">Crowd Share</div>
+                  <div class="val mono" id="sim-share">—</div>
+                </div>
+                <div class="sim-metric">
+                  <div class="lbl">7-Prompt Proj.</div>
+                  <div class="val mono" id="sim-proj">—</div>
+                </div>
+              </div>
+
+              <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--soft)">
+                  <span>Launch Pad (10⁰)</span>
+                  <span>Googol Horizon (10¹⁰⁰)</span>
+                </div>
+                <div class="orbit-track">
+                  <div class="orbit-fill" id="sim-fill" style="width: 10%"></div>
+                  <div class="orbit-probe" id="sim-probe" style="left: 10%"></div>
+                </div>
+              </div>
+
+              <button id="sim-warp-btn" class="btn btn-ghost" type="button" style="width: 100%">
+                Launch Warp Preview for This Tier
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Real Screenshots Gallery -->
+        <section id="gallery" class="section container reveal">
+          <div class="section-head">
+            <span class="eyebrow">Real In-App Captures</span>
+            <h2>See Googol in Action</h2>
+            <p>
+              Every screenshot below was captured directly from the live production build
+              during automated Playwright verification.
+            </p>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="Screenshots">
+            <button class="tab-btn active" type="button" data-shot="home">Launch Hub</button>
+            <button class="tab-btn" type="button" data-shot="play">Play Arena &amp; Disputes</button>
+            <button class="tab-btn" type="button" data-shot="atlas">The Atlas Explorer</button>
+            <button class="tab-btn" type="button" data-shot="results">Flight Log Recap</button>
+          </div>
+
+          <div class="card gallery-frame">
+            <img id="gallery-img" src="./assets/shot-home.png" alt="Googol Launch Hub screenshot" />
+            <div class="gallery-caption">
+              <span id="gallery-caption-text">
+                Launch Hub with Daily #, Free Unlimited, Zen Practice (Untimed), Hardcore (20s), live streak stats, and cosmic tier legend.
+              </span>
+              <span class="mono" style="font-size: 0.75rem; color: var(--cyan)">0 ads · WCAG AA contrast · Dark &amp; Light modes</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Packs Grid -->
+        <section id="packs" class="section container reveal">
+          <div class="section-head">
+            <span class="eyebrow gold">Curated From Live Wikimedia APIs</span>
+            <h2>6 Free Packs · 45 Prompts · 3,460 Verified Answers</h2>
+            <p>
+              Audited for disambiguation pages and duplicate redirects (for example, Ireland
+              properly points to sovereign state <span class="mono">Q27</span>, Ceylon tea is
+              separated from the country, and missing pageviews impute cleanly from global
+              sitelinks).
+            </p>
+          </div>
+
+          <div class="packs-grid">
+            <div class="card pack-card card-hover">
+              <span class="pack-scope">Global · Daily</span>
+              <h3>World Geography</h3>
+              <p style="margin: 0; font-size: 0.86rem; color: var(--muted)">
+                Countries across Europe, Africa, Asia &amp; Americas, national capitals, rivers,
+                deserts, islands, mountain peaks, and world currencies.
+              </p>
+            </div>
+            <div class="card pack-card card-hover">
+              <span class="pack-scope">Global · Daily</span>
+              <h3>Nature &amp; Life</h3>
+              <p style="margin: 0; font-size: 0.86rem; color: var(--muted)">
+                Chemical elements, wild mammals, birds, true fish, reptiles &amp; amphibians,
+                trees, gemstones, dog breeds, and non-avian dinosaurs.
+              </p>
+            </div>
+            <div class="card pack-card card-hover">
+              <span class="pack-scope">Global · Daily</span>
+              <h3>Global Table</h3>
+              <p style="margin: 0; font-size: 0.86rem; color: var(--muted)">
+                Fruits worldwide, spices &amp; herbs, world cheeses, breads &amp; flatbreads,
+                pasta &amp; noodles, traditional dishes, and tea varieties.
+              </p>
+            </div>
+            <div class="card pack-card card-hover">
+              <span class="pack-scope">Global · Daily</span>
+              <h3>Cosmos &amp; Science</h3>
+              <p style="margin: 0; font-size: 0.86rem; color: var(--muted)">
+                All 88 IAU constellations, Solar System moons, human bones, programming
+                languages, scientific SI units, and WMO cloud types.
+              </p>
+            </div>
+            <div class="card pack-card card-hover">
+              <span class="pack-scope">Global · Daily</span>
+              <h3>Arts, Games &amp; Myth</h3>
+              <p style="margin: 0; font-size: 0.86rem; color: var(--muted)">
+                Musical instruments, music genres, art movements, Olympic sports, board games,
+                martial arts, mythological creatures, languages, textiles, and dances.
+              </p>
+            </div>
+            <div class="card pack-card card-hover">
+              <span class="pack-scope regional">Regional Opt-In · AS</span>
+              <h3>Asia Spotlight</h3>
+              <p style="margin: 0; font-size: 0.86rem; color: var(--muted)">
+                Free regional pack celebrating South Asian dishes, traditional Japanese cuisine,
+                and global writing systems — kept out of daily global runs.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- v2 Roadmap (Vercel-Ready) -->
+        <section id="roadmap" class="section container reveal">
+          <div class="section-head">
+            <span class="eyebrow">Coming Next · Vercel-Native v2</span>
+            <h2>Roadmap: Motion, Auth &amp; Simultaneous Multiplayer</h2>
+            <p>
+              Architected specifically for seamless serverless deployment on
+              <strong>Vercel</strong> without custom WebSocket servers or paid SaaS traps.
+            </p>
+          </div>
+
+          <div class="roadmap-grid">
+            <div class="card roadmap-card card-hover">
+              <span class="phase-tag">Phase A · Cinematic Juice</span>
+              <h3 style="margin-top: 0.35rem">Warp Starfield, Particle Bursts &amp; Web Audio</h3>
+              <p style="margin: 0.5rem 0 0; font-size: 0.88rem; color: var(--muted)">
+                60fps hyperspace warp streaks tied to rarity tiers, rolling odometer counters,
+                orbital rocket trajectory bar, 4-beat reveal slams, and zero-MP3 procedural
+                harmonic chimes (with instant mute toggle).
+              </p>
+            </div>
+            <div class="card roadmap-card card-hover">
+              <span class="phase-tag">Phase B · Secure Accounts</span>
+              <h3 style="margin-top: 0.35rem">Email + Password Auth &amp; Guest Migration</h3>
+              <p style="margin: 0.5rem 0 0; font-size: 0.88rem; color: var(--muted)">
+                Zero-native-addon Node <span class="mono">crypto.scrypt</span> hashing,
+                opaque SHA-256 hashed DB sessions, email verification &amp; reset tokens via
+                Resend, rate limits, CSRF checks, and automatic guest-to-account merge.
+              </p>
+            </div>
+            <div class="card roadmap-card card-hover">
+              <span class="phase-tag">Phase C · Supernova Rooms</span>
+              <h3 style="margin-top: 0.35rem">Real-Time Simultaneous Multiplayer</h3>
+              <p style="margin: 0.5rem 0 0; font-size: 0.88rem; color: var(--muted)">
+                Shareable 6-character room codes powered by Vercel API routes + signed
+                <strong>Ably / Pusher</strong> channels. Live typing/locked status, Collision
+                Mode penalties, sequential card flips, Race Leaderboard, and Galactic Podium.
+              </p>
+            </div>
+            <div class="card roadmap-card card-hover">
+              <span class="phase-tag">Phase D · Leaderboards &amp; Scale</span>
+              <h3 style="margin-top: 0.35rem">Verified Global Boards &amp; Turso / Neon DB</h3>
+              <p style="margin: 0.5rem 0 0; font-size: 0.88rem; color: var(--muted)">
+                Filterable Daily #, Streak, Best Run &amp; First Discovery leaderboards
+                (with optional Unassisted-only toggle) backed by persistent Turso LibSQL or
+                Neon Postgres + Upstash Redis rate limiting.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Run & Deploy -->
+        <section id="deploy" class="section container reveal">
+          <div class="section-head">
+            <span class="eyebrow gold">Quick Start &amp; Vercel Hosting</span>
+            <h2>Launch Locally in 30 Seconds</h2>
+          </div>
+
+          <div class="deploy-grid">
+            <div class="card" style="padding: 1.4rem">
+              <h3 style="margin-bottom: 0.8rem">Local Development (Zero Config)</h3>
+              <div class="copy-wrap">
+                <button class="copy-btn" type="button" data-copy="cmd-local">Copy</button>
+                <pre id="cmd-local" class="code-block mono">git clone https://github.com/rakshit-737/googol.git
+cd googol
+pnpm install
+cp .env.example .env.local
+pnpm db:seed
+pnpm dev</pre>
+              </div>
+            </div>
+
+            <div class="card" style="padding: 1.4rem">
+              <h3 style="margin-bottom: 0.8rem">Vercel Deployment Checklist</h3>
+              <ul style="margin: 0; padding-left: 1.15rem; color: var(--muted); font-size: 0.88rem; line-height: 1.8">
+                <li>Pre-configured <span class="mono">vercel.json</span> with strict security headers</li>
+                <li>Set <span class="mono">SESSION_SECRET</span> &amp; <span class="mono">ADMIN_REVIEW_TOKEN</span> in Vercel env vars</li>
+                <li>Local SQLite works out of the box for dev; swap to <strong>Turso (LibSQL)</strong> or <strong>Neon Postgres</strong> for persistent production crowd stats</li>
+                <li>Set <span class="mono">ENABLE_LIVE_WIKIDATA=true</span> for Tier 2 live entity discovery</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <div class="container footer-inner">
+          <div>
+            <strong>Googol (10¹⁰⁰)</strong> · Built by
+            <a href="https://github.com/rakshit-737" target="_blank" rel="noreferrer">@rakshit-737</a>
+            · Code licensed under
+            <a href="https://github.com/rakshit-737/googol/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT License</a>.
+          </div>
+          <div>
+            Entity data: <a href="https://www.wikidata.org/" target="_blank" rel="noreferrer">Wikidata</a> (CC0 1.0) ·
+            Descriptions &amp; pageviews: <a href="https://www.wikipedia.org/" target="_blank" rel="noreferrer">Wikimedia</a> (CC BY-SA 4.0)
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
