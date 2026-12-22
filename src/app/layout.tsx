@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
-import { Starfield } from "@/components/Starfield";
+import { CosmicCanvasProvider } from "@/components/motion/CosmicCanvas";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { TopNav } from "@/components/TopNav";
 
@@ -51,22 +51,23 @@ export default function RootLayout({
     >
       <body className="cosmic-bg relative min-h-dvh antialiased">
         <ThemeProvider>
-          <Starfield />
-          <div className="relative z-10 flex min-h-dvh flex-col">
-            <TopNav />
-            <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pb-12 pt-4 sm:px-6 sm:pt-6">
-              {children}
-            </main>
-            <footer className="mx-auto w-full max-w-5xl px-4 py-6 text-center text-xs text-[var(--text-soft)]">
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-                <span>GOOGOL (10¹⁰⁰)</span>
-                <span>·</span>
-                <span>Zero ads · Free Unlimited</span>
-                <span>·</span>
-                <span>Grounded in Wikidata & Wikimedia Pageviews</span>
-              </div>
-            </footer>
-          </div>
+          <CosmicCanvasProvider>
+            <div className="relative z-10 flex min-h-dvh flex-col">
+              <TopNav />
+              <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pb-12 pt-4 sm:px-6 sm:pt-6">
+                {children}
+              </main>
+              <footer className="mx-auto w-full max-w-5xl px-4 py-6 text-center text-xs text-[var(--text-soft)]">
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+                  <span>GOOGOL (10¹⁰⁰)</span>
+                  <span>·</span>
+                  <span>Zero ads · Free Unlimited</span>
+                  <span>·</span>
+                  <span>Grounded in Wikidata & Wikimedia Pageviews</span>
+                </div>
+              </footer>
+            </div>
+          </CosmicCanvasProvider>
         </ThemeProvider>
       </body>
     </html>
