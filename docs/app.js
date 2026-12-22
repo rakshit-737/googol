@@ -1,33 +1,33 @@
-/* Googol v2 Documentation Site — Warp Canvas, Playable Mini-Game, Web Audio Synth, Rarity Lab & Lightbox */
+/* Googol Docs — Playable 3-Round Demo, Procedural Web Audio Synth, Paper Confetti,
+   Empirical Bayes Rarity Lab, Screenshot Gallery & Lightbox (neobrutalism-theme edition) */
 
 (function () {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const html = document.documentElement;
 
-  /* ── Theme Toggle ───────────────────────────────────────────── */
-  const themeBtn = document.getElementById("theme-btn");
-  const themeIcon = document.getElementById("theme-icon");
-
-  function setTheme(next) {
-    html.setAttribute("data-theme", next);
-    if (themeIcon) themeIcon.textContent = next === "dark" ? "☀" : "☾";
-    try { localStorage.setItem("googol-pages-theme", next); } catch (_) {}
-  }
-  try {
-    const saved = localStorage.getItem("googol-pages-theme");
-    if (saved === "light" || saved === "dark") setTheme(saved);
-  } catch (_) {}
-  themeBtn?.addEventListener("click", () => {
-    setTheme(html.getAttribute("data-theme") === "dark" ? "light" : "dark");
-  });
-
-  /* ── Procedural Web Audio SFX + Synth Preview Pad ───────────── */
+  /* ── Procedural Web Audio SFX + Adaptive Synth Preview ──────── */
   let audioCtx = null;
   let sfxOn = false;
   let synthTimer = null;
   let activeSynth = null;
-  const audioLabel = document.getElementById("audio-label");
+
   const audioBtn = document.getElementById("audio-btn");
+  const audioLabel = document.getElementById("audio-label");
+  const audioBtnMobile = document.getElementById("audio-btn-mobile");
+  const audioLabelMobile = document.getElementById("audio-label-mobile");
+
+  function syncAudioButtons() {
+    const text = sfxOn ? "SFX On" : "SFX Off";
+    if (audioLabel) audioLabel.textContent = text;
+    if (audioLabelMobile) audioLabelMobile.textContent = text;
+    if (audioBtn) {
+      audioBtn.classList.toggle("nav-sfx-active", sfxOn);
+      audioBtn.setAttribute("aria-pressed", String(sfxOn));
+    }
+    if (audioBtnMobile) {
+      audioBtnMobile.classList.toggle("nav-sfx-active", sfxOn);
+      audioBtnMobile.setAttribute("aria-pressed", String(sfxOn));
+    }
+  }
 
   function ensureCtx() {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -52,7 +52,7 @@
     o.frequency.setValueAtTime(freq, now);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol || 0.18, now + 0.015);
+    g.gain.linearRampToValueAtTime(vol || 0.16, now + 0.015);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     o.connect(g);
     g.connect(ctx.destination);
@@ -61,34 +61,79 @@
   }
 
   function playTierSound(tier, force) {
-    if (tier === "echo") tone(392, 0.2, "sine", 0.18, 0, null, force);
+    if (tier === "echo") tone(392, 0.2, "sine", 0.16, 0, null, force);
     else if (tier === "decoy") {
-      tone(520, 0.16, "triangle", 0.18, 0, 310, force);
+      tone(520, 0.16, "triangle", 0.16, 0, 310, force);
       tone(300, 0.24, "sawtooth", 0.1, 0.12, 190, force);
     } else if (tier === "drifter") {
-      tone(392, 0.18, "sine", 0.16, 0, null, force);
-      tone(587.3, 0.26, "triangle", 0.16, 0.08, null, force);
+      tone(392, 0.18, "sine", 0.15, 0, null, force);
+      tone(587.3, 0.24, "triangle", 0.15, 0.08, null, force);
     } else if (tier === "comet") {
-      [523.2, 659.2, 784].forEach((f, i) => tone(f, 0.26, "triangle", 0.16, i * 0.07, null, force));
+      [523.2, 659.2, 784].forEach((f, i) => tone(f, 0.25, "triangle", 0.15, i * 0.07, null, force));
     } else if (tier === "nebula") {
-      [440, 554.4, 659.2, 880].forEach((f, i) => tone(f, 0.32, "sine", 0.16, i * 0.07, null, force));
+      [440, 554.4, 659.2, 880].forEach((f, i) => tone(f, 0.3, "sine", 0.15, i * 0.07, null, force));
     } else if (tier === "googol") {
-      tone(130.8, 0.6, "sine", 0.22, 0, 98, force);
+      tone(130.8, 0.55, "sine", 0.2, 0, 98, force);
       [523.2, 659.2, 784, 1046.5, 1318.5, 1568].forEach((f, i) =>
-        tone(f, 0.44, "triangle", 0.16, i * 0.06, null, force)
+        tone(f, 0.42, "triangle", 0.15, i * 0.06, null, force)
       );
     } else {
       tone(220, 0.16, "sawtooth", 0.1, 0, 140, force);
     }
   }
 
-  audioBtn?.addEventListener("click", () => {
+  function toggleAudio() {
     sfxOn = !sfxOn;
-    if (audioLabel) audioLabel.textContent = sfxOn ? "SFX On" : "SFX Off";
-    audioBtn.classList.toggle("active", sfxOn);
+    syncAudioButtons();
     if (sfxOn) tone(720, 0.08, "sine", 0.12, 0, 960, true);
-  });
+  }
+  audioBtn?.addEventListener("click", toggleAudio);
+  audioBtnMobile?.addEventListener("click", toggleAudio);
 
+  /* ── Tactile Paper Confetti Burst (respects reduced motion) ─── */
+  const confettiLayer = document.getElementById("confetti-layer");
+  const CONFETTI_VARS = [
+    "var(--nb-fill-warning)",
+    "var(--nb-fill-success)",
+    "var(--nb-fill-info)",
+    "var(--nb-fill-danger)",
+    "var(--nb-accent)",
+    "var(--nb-primary)",
+  ];
+
+  function burstConfetti(count, anchorEl) {
+    if (reduced || !confettiLayer) return;
+    const rect = anchorEl?.getBoundingClientRect();
+    const ox = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const oy = rect ? rect.top + rect.height / 2 : window.innerHeight * 0.38;
+    const n = count || 24;
+
+    for (let i = 0; i < n; i++) {
+      const piece = document.createElement("span");
+      piece.className = "confetti-piece";
+      piece.style.left = `${ox}px`;
+      piece.style.top = `${oy}px`;
+      piece.style.background = CONFETTI_VARS[i % CONFETTI_VARS.length];
+      confettiLayer.appendChild(piece);
+
+      const angle = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.4;
+      const dist = 80 + Math.random() * 190;
+      const tx = Math.cos(angle) * dist;
+      const ty = Math.sin(angle) * dist - 60 + Math.random() * 90;
+      const rot = (Math.random() - 0.5) * 540;
+
+      const anim = piece.animate(
+        [
+          { transform: "translate(-50%, -50%) rotate(0deg) scale(1)", opacity: 1 },
+          { transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) rotate(${rot}deg) scale(0.75)`, opacity: 0 },
+        ],
+        { duration: 680 + Math.random() * 280, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "forwards" }
+      );
+      anim.onfinish = () => piece.remove();
+    }
+  }
+
+  /* ── Synth Pad ──────────────────────────────────────────────── */
   function stopSynth() {
     if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
     activeSynth = null;
@@ -107,8 +152,7 @@
       const mode = btn.getAttribute("data-synth");
       if (mode === "googol") {
         playTierSound("googol", true);
-        triggerWarp(9.5, "#f5b731");
-        triggerBurst("#f5b731", 56);
+        burstConfetti(32, btn);
         return;
       }
       if (activeSynth === mode) { stopSynth(); return; }
@@ -120,17 +164,17 @@
       const tick = () => {
         const chord = CHORDS[Math.floor(step / 8) % CHORDS.length];
         if (step % 8 === 0) {
-          chord.forEach((n) => tone(m2f(n), (ms * 8) / 1000, "triangle", 0.06, 0, null, true));
+          chord.forEach((n) => tone(m2f(n), (ms * 8) / 1000, "triangle", 0.055, 0, null, true));
         }
         if (mode === "play" || mode === "urgent") {
           const arp = chord[step % chord.length] + 12;
-          tone(m2f(arp), 0.22, mode === "urgent" ? "sawtooth" : "sine", 0.06, 0, null, true);
+          tone(m2f(arp), 0.22, mode === "urgent" ? "sawtooth" : "sine", 0.055, 0, null, true);
           if (step % 4 === 0 || (mode === "urgent" && step % 2 === 0)) {
-            tone(110, 0.14, "sine", 0.16, 0, 44, true);
+            tone(110, 0.14, "sine", 0.15, 0, 44, true);
           }
         } else if (step % 2 === 0) {
           const sky = [72, 74, 76, 79, 81, 84];
-          tone(m2f(sky[step % sky.length]), 0.9, "sine", 0.055, 0, null, true);
+          tone(m2f(sky[step % sky.length]), 0.9, "sine", 0.05, 0, null, true);
         }
         step++;
       };
@@ -139,144 +183,18 @@
     });
   });
 
-  /* ── 60fps Warp Starfield + Particle Emitter ────────────────── */
-  const canvas = document.getElementById("warp-canvas");
-  const ctx = canvas?.getContext("2d");
-  let stars = [];
-  let particles = [];
-  let warpBoost = 0;
-  let warpColor = "#f5b731";
-  let shockwave = 0;
-  let px = 0, py = 0;
-
-  function resize() {
-    if (!canvas || !ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = window.innerWidth * dpr;
-    canvas.height = window.innerHeight * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  function seedStars() {
-    const count = Math.min(130, Math.floor((window.innerWidth * window.innerHeight) / 9500));
-    stars = Array.from({ length: count }, () => ({
-      x: (Math.random() - 0.5) * 1600,
-      y: (Math.random() - 0.5) * 1000,
-      z: Math.random() * 900 + 100,
-      pz: 900,
-      size: Math.random() * 1.5 + 0.4,
-    }));
-  }
-  function triggerWarp(intensity, color) {
-    warpBoost = Math.max(warpBoost, intensity || 5);
-    warpColor = color || "#f5b731";
-    shockwave = 1;
-  }
-  function triggerBurst(color, count) {
-    const cx = window.innerWidth / 2;
-    const cy = window.innerHeight * 0.42;
-    for (let i = 0; i < (count || 32); i++) {
-      const a = (Math.PI * 2 * i) / (count || 32) + (Math.random() - 0.5) * 0.3;
-      const sp = 2.4 + Math.random() * 6.5;
-      particles.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: 1, color: color || "#f5b731", size: 2 + Math.random() * 3.5 });
-    }
-  }
-
-  window.addEventListener("mousemove", (e) => {
-    px = (e.clientX / window.innerWidth - 0.5) * 26;
-    py = (e.clientY / window.innerHeight - 0.5) * 18;
-  });
-  window.addEventListener("resize", () => { resize(); seedStars(); });
-  resize();
-  seedStars();
-
-  function frame() {
-    if (!ctx || !canvas) return;
-    const w = window.innerWidth, h = window.innerHeight;
-    const isLight = html.getAttribute("data-theme") === "light";
-    ctx.clearRect(0, 0, w, h);
-
-    if (reduced) {
-      ctx.fillStyle = isLight ? "rgba(15,23,42,0.12)" : "rgba(224,231,255,0.28)";
-      stars.forEach((s, i) => {
-        if (i % 2) return;
-        ctx.beginPath();
-        ctx.arc((s.x / s.z) * 420 + w / 2, (s.y / s.z) * 420 + h / 2, s.size, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      return;
-    }
-
-    const speed = 1.3 + warpBoost * 18;
-    warpBoost = warpBoost * 0.935 < 0.02 ? 0 : warpBoost * 0.935;
-    const cx = w / 2 + px, cy = h / 2 + py;
-
-    for (const s of stars) {
-      s.pz = s.z;
-      s.z -= speed;
-      if (s.z <= 2) {
-        s.x = (Math.random() - 0.5) * 1600;
-        s.y = (Math.random() - 0.5) * 1000;
-        s.z = 980;
-        s.pz = 980;
-      }
-      const sx = (s.x / s.z) * 520 + cx;
-      const sy = (s.y / s.z) * 520 + cy;
-      if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) continue;
-      const a = Math.max(0.1, Math.min(0.92, 1 - s.z / 980));
-      if (warpBoost > 0.35) {
-        ctx.strokeStyle = isLight ? "rgba(2,132,199,0.35)" : warpColor;
-        ctx.globalAlpha = a * Math.min(1, warpBoost / 3.2);
-        ctx.lineWidth = s.size * 1.45;
-        ctx.beginPath();
-        ctx.moveTo((s.x / s.pz) * 520 + cx, (s.y / s.pz) * 520 + cy);
-        ctx.lineTo(sx, sy);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = isLight ? a * 0.2 : a * 0.65;
-      ctx.fillStyle = isLight ? "#0f172a" : "#e0e7ff";
-      ctx.beginPath();
-      ctx.arc(sx, sy, s.size * (0.6 + a * 0.8), 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    if (shockwave > 0.02) {
-      ctx.globalAlpha = shockwave * 0.42;
-      ctx.strokeStyle = warpColor;
-      ctx.lineWidth = 2.5 * shockwave;
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2, (1 - shockwave) * Math.max(w, h) * 0.5 + 36, 0, Math.PI * 2);
-      ctx.stroke();
-      shockwave *= 0.91;
-    }
-
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.vx *= 0.975; p.life -= 0.02;
-      if (p.life <= 0) { particles.splice(i, 1); continue; }
-      ctx.globalAlpha = p.life;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-
-  /* ── Tier Warp Buttons ──────────────────────────────────────── */
+  /* ── Tier Cards Sound Preview ───────────────────────────────── */
   document.querySelectorAll("[data-tier]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const tier = btn.getAttribute("data-tier");
-      const warp = Number(btn.getAttribute("data-warp") || "4");
-      const color = btn.getAttribute("data-color") || "#f5b731";
-      triggerWarp(warp, color);
-      if (warp >= 4) triggerBurst(color, warp >= 9 ? 54 : 26);
-      playTierSound(tier, false);
+      playTierSound(tier, true);
+      if (tier === "googol" || tier === "nebula") {
+        burstConfetti(tier === "googol" ? 30 : 16, btn);
+      }
     });
   });
 
-  /* ── PLAYABLE 3-ROUND MINI-GAME (Hero) ──────────────────────── */
+  /* ── Playable 3-Round Mini-Game (Hero) ──────────────────────── */
   function norm(s) {
     return (s || "")
       .normalize("NFKC")
@@ -301,22 +219,31 @@
     return dp[a.length][b.length];
   }
 
+  const TIER_CLASS = {
+    echo: { box: "tier-info", badge: "nb-badge-info", pip: "pip-info", label: "ECHO" },
+    decoy: { box: "tier-danger", badge: "nb-badge-danger", pip: "pip-danger", label: "DECOY" },
+    drifter: { box: "tier-success", badge: "nb-badge-success", pip: "pip-success", label: "DRIFTER" },
+    comet: { box: "tier-primary", badge: "nb-badge-info", pip: "pip-primary", label: "COMET" },
+    nebula: { box: "tier-accent", badge: "nb-badge-warning", pip: "pip-accent", label: "NEBULA" },
+    googol: { box: "tier-warning", badge: "nb-badge-success", pip: "pip-warning", label: "ONE IN A GOOGOL" },
+  };
+
   const DEMO_ROUNDS = [
     {
       prompt: "Name a traditional dish from any world cuisine.",
       contract: "Global scope · Articles & typos auto-handled (try “pizza”, “shakshuka”, or “egusi”)",
       chips: ["Pizza", "Shakshuka", "Khachapuri", "Egusi", "Biryani"],
       answers: [
-        { k: "pizza", label: "Pizza", qid: "Q177", tier: "echo", pts: 10, color: "#60a5fa", note: "Surface pick · 168 sitelinks" },
-        { k: "sushi", label: "Sushi", qid: "Q46383", tier: "echo", pts: 10, color: "#60a5fa", note: "Surface pick · 133 sitelinks" },
-        { k: "biryani", label: "Biryani", qid: "Q271555", tier: "drifter", pts: 35, color: "#34d399", note: "Solid global staple" },
-        { k: "shakshuka", label: "Shakshuka", qid: "Q1413283", tier: "decoy", pts: 20, color: "#f43f5e", note: "Decoy trap — everyone tries it!" },
-        { k: "bibimbap", label: "Bibimbap", qid: "Q183328", tier: "decoy", pts: 20, color: "#f43f5e", note: "Decoy trap — crowd spike" },
-        { k: "khachapuri", label: "Khachapuri", qid: "Q1145689", tier: "comet", pts: 60, color: "#a78bfa", note: "Georgian cheese bread · rare cut" },
-        { k: "plov", label: "Plov", qid: "Q19184", tier: "drifter", pts: 35, color: "#34d399", note: "93 global sitelinks (anti-US fairness!)" },
-        { k: "mofongo", label: "Mofongo", qid: "Q1518896", tier: "nebula", pts: 85, color: "#fb923c", note: "Puerto Rican deep cut" },
-        { k: "egusi", label: "Egusi", qid: "Q5348573", tier: "googol", pts: 100, color: "#f5b731", note: "Verified gem · 11 sitelinks!" },
-        { k: "amok trey", label: "Amok trey", qid: "Q4747506", tier: "googol", pts: 100, color: "#f5b731", note: "Cambodian deep cut · 11 sitelinks!" },
+        { k: "pizza", label: "Pizza", qid: "Q177", tier: "echo", pts: 10, note: "Surface pick · 168 sitelinks" },
+        { k: "sushi", label: "Sushi", qid: "Q46383", tier: "echo", pts: 10, note: "Surface pick · 133 sitelinks" },
+        { k: "biryani", label: "Biryani", qid: "Q271555", tier: "drifter", pts: 35, note: "Solid global staple" },
+        { k: "shakshuka", label: "Shakshuka", qid: "Q1413283", tier: "decoy", pts: 20, note: "Decoy trap — everyone tries it!" },
+        { k: "bibimbap", label: "Bibimbap", qid: "Q183328", tier: "decoy", pts: 20, note: "Decoy trap — crowd spike" },
+        { k: "khachapuri", label: "Khachapuri", qid: "Q1145689", tier: "comet", pts: 60, note: "Georgian cheese bread · rare cut" },
+        { k: "plov", label: "Plov", qid: "Q19184", tier: "drifter", pts: 35, note: "93 global sitelinks (anti-US fairness!)" },
+        { k: "mofongo", label: "Mofongo", qid: "Q1518896", tier: "nebula", pts: 85, note: "Puerto Rican deep cut" },
+        { k: "egusi", label: "Egusi", qid: "Q5348573", tier: "googol", pts: 100, note: "Verified gem · 11 sitelinks!" },
+        { k: "amok trey", label: "Amok trey", qid: "Q4747506", tier: "googol", pts: 100, note: "Cambodian deep cut · 11 sitelinks!" },
       ],
     },
     {
@@ -324,17 +251,17 @@
       contract: "Global fauna · Try a typo like “the platipus” or pull “numbat”",
       chips: ["Lion", "the platipus", "Okapi", "Fossa", "Numbat"],
       answers: [
-        { k: "lion", label: "Lion", qid: "Q140", tier: "echo", pts: 10, color: "#60a5fa", note: "Surface pick · 274 sitelinks" },
-        { k: "tiger", label: "Tiger", qid: "Q19939", tier: "echo", pts: 10, color: "#60a5fa", note: "Surface pick · 237 sitelinks" },
-        { k: "elephant", label: "Elephant", qid: "Q7378", tier: "echo", pts: 10, color: "#60a5fa", note: "Surface pick · 223 sitelinks" },
-        { k: "platypus", label: "Platypus", qid: "Q15343", tier: "decoy", pts: 20, color: "#f43f5e", note: "Classic Decoy trap!" },
-        { k: "capybara", label: "Capybara", qid: "Q131538", tier: "decoy", pts: 20, color: "#f43f5e", note: "Meme spike Decoy trap!" },
-        { k: "narwhal", label: "Narwhal", qid: "Q161784", tier: "decoy", pts: 20, color: "#f43f5e", note: "Crowd spike Decoy trap!" },
-        { k: "okapi", label: "Okapi", qid: "Q102212", tier: "comet", pts: 60, color: "#a78bfa", note: "Rare cut · forest giraffe" },
-        { k: "pangolin", label: "Pangolin", qid: "Q25397", tier: "comet", pts: 60, color: "#a78bfa", note: "Rare cut · scaly mammal" },
-        { k: "fossa", label: "Fossa", qid: "Q177526", tier: "nebula", pts: 85, color: "#fb923c", note: "Malagasy deep cut!" },
-        { k: "numbat", label: "Numbat", qid: "Q193446", tier: "googol", pts: 100, color: "#f5b731", note: "Verified One in a Googol gem!" },
-        { k: "bilby", label: "Bilby", qid: "Q623192", tier: "googol", pts: 100, color: "#f5b731", note: "Australian deep cut!" },
+        { k: "lion", label: "Lion", qid: "Q140", tier: "echo", pts: 10, note: "Surface pick · 274 sitelinks" },
+        { k: "tiger", label: "Tiger", qid: "Q19939", tier: "echo", pts: 10, note: "Surface pick · 237 sitelinks" },
+        { k: "elephant", label: "Elephant", qid: "Q7378", tier: "echo", pts: 10, note: "Surface pick · 223 sitelinks" },
+        { k: "platypus", label: "Platypus", qid: "Q15343", tier: "decoy", pts: 20, note: "Classic Decoy trap!" },
+        { k: "capybara", label: "Capybara", qid: "Q131538", tier: "decoy", pts: 20, note: "Meme spike Decoy trap!" },
+        { k: "narwhal", label: "Narwhal", qid: "Q161784", tier: "decoy", pts: 20, note: "Crowd spike Decoy trap!" },
+        { k: "okapi", label: "Okapi", qid: "Q102212", tier: "comet", pts: 60, note: "Rare cut · forest giraffe" },
+        { k: "pangolin", label: "Pangolin", qid: "Q25397", tier: "comet", pts: 60, note: "Rare cut · scaly mammal" },
+        { k: "fossa", label: "Fossa", qid: "Q177526", tier: "nebula", pts: 85, note: "Malagasy deep cut!" },
+        { k: "numbat", label: "Numbat", qid: "Q193446", tier: "googol", pts: 100, note: "Verified One in a Googol gem!" },
+        { k: "bilby", label: "Bilby", qid: "Q623192", tier: "googol", pts: 100, note: "Australian deep cut!" },
       ],
     },
     {
@@ -342,15 +269,15 @@
       contract: "Languages (not frameworks) · Try “python”, “rust”, “ocaml”, or “gleam”",
       chips: ["Python", "Rust", "Haskell", "OCaml", "Gleam"],
       answers: [
-        { k: "python", label: "Python", qid: "Q28865", tier: "echo", pts: 10, color: "#60a5fa", note: "Surface pick · 164 sitelinks" },
-        { k: "php", label: "PHP", qid: "Q59", tier: "echo", pts: 10, color: "#60a5fa", note: "Surface pick · 166 sitelinks" },
-        { k: "javascript", label: "JavaScript", qid: "Q2005", tier: "echo", pts: 10, color: "#60a5fa", note: "Surface pick · 163 sitelinks" },
-        { k: "rust", label: "Rust", qid: "Q575650", tier: "decoy", pts: 20, color: "#f43f5e", note: "Hacker-favorite Decoy trap!" },
-        { k: "cobol", label: "COBOL", qid: "Q131140", tier: "decoy", pts: 20, color: "#f43f5e", note: "Everyone tries COBOL!" },
-        { k: "haskell", label: "Haskell", qid: "Q34010", tier: "comet", pts: 60, color: "#a78bfa", note: "Rare functional cut" },
-        { k: "ocaml", label: "OCaml", qid: "Q212587", tier: "nebula", pts: 85, color: "#fb923c", note: "Deep cut · ML lineage" },
-        { k: "gleam", label: "Gleam", qid: "Q124653780", tier: "googol", pts: 100, color: "#f5b731", note: "BEAM gem · 0.04% rarity!" },
-        { k: "rescript", label: "ReScript", qid: "Q109680982", tier: "googol", pts: 100, color: "#f5b731", note: "Verified gem · 0.02% rarity!" },
+        { k: "python", label: "Python", qid: "Q28865", tier: "echo", pts: 10, note: "Surface pick · 164 sitelinks" },
+        { k: "php", label: "PHP", qid: "Q59", tier: "echo", pts: 10, note: "Surface pick · 166 sitelinks" },
+        { k: "javascript", label: "JavaScript", qid: "Q2005", tier: "echo", pts: 10, note: "Surface pick · 163 sitelinks" },
+        { k: "rust", label: "Rust", qid: "Q575650", tier: "decoy", pts: 20, note: "Hacker-favorite Decoy trap!" },
+        { k: "cobol", label: "COBOL", qid: "Q131140", tier: "decoy", pts: 20, note: "Everyone tries COBOL!" },
+        { k: "haskell", label: "Haskell", qid: "Q34010", tier: "comet", pts: 60, note: "Rare functional cut" },
+        { k: "ocaml", label: "OCaml", qid: "Q212587", tier: "nebula", pts: 85, note: "Deep cut · ML lineage" },
+        { k: "gleam", label: "Gleam", qid: "Q124653780", tier: "googol", pts: 100, note: "BEAM gem · 0.04% rarity!" },
+        { k: "rescript", label: "ReScript", qid: "Q109680982", tier: "googol", pts: 100, note: "Verified gem · 0.02% rarity!" },
       ],
     },
   ];
@@ -359,25 +286,36 @@
   let demoScore = 0;
   let demoLocked = false;
 
+  const resBox = document.getElementById("demo-result");
+  const demoInput = document.getElementById("demo-input");
+  const demoSubmit = document.getElementById("demo-submit");
+  const demoNext = document.getElementById("demo-next");
+
+  function clearResultClasses() {
+    resBox.className = "demo-result open";
+  }
+
   function renderDemoRound() {
     const r = DEMO_ROUNDS[demoIdx];
     demoLocked = false;
-    document.getElementById("demo-round-label").textContent = `LIVE DEMO · ROUND ${demoIdx + 1} / 3`;
+    document.getElementById("demo-round-label").textContent = `ROUND ${demoIdx + 1} / 3`;
     document.getElementById("demo-prompt").textContent = r.prompt;
     document.getElementById("demo-contract").textContent = r.contract;
-    document.getElementById("demo-input").value = "";
-    document.getElementById("demo-input").disabled = false;
-    document.getElementById("demo-submit").disabled = false;
-    document.getElementById("demo-result").style.display = "none";
-    document.getElementById("demo-next").style.display = "none";
+    demoInput.value = "";
+    demoInput.disabled = false;
+    demoSubmit.disabled = false;
+    resBox.className = "demo-result";
+    demoNext.style.display = "none";
+
     const chips = document.getElementById("demo-chips");
     chips.innerHTML = r.chips
       .map((c) => `<button type="button" class="chip-try" data-try="${c}">${c}</button>`)
       .join("");
     chips.querySelectorAll("[data-try]").forEach((b) => {
       b.addEventListener("click", () => {
-        document.getElementById("demo-input").value = b.getAttribute("data-try");
-        evaluateDemoGuess(b.getAttribute("data-try"));
+        const val = b.getAttribute("data-try");
+        demoInput.value = val;
+        evaluateDemoGuess(val);
       });
     });
   }
@@ -396,63 +334,62 @@
       if (hit) fuzzy = true;
     }
 
-    const resBox = document.getElementById("demo-result");
     const badge = document.getElementById("demo-badge");
     const ans = document.getElementById("demo-ans");
     const note = document.getElementById("demo-note");
     const pts = document.getElementById("demo-pts");
-    resBox.style.display = "flex";
+
+    clearResultClasses();
 
     if (!hit) {
-      // Demo simulates First Discovery bonus for obscure unindexed real-looking words
-      resBox.style.borderColor = "rgba(56,189,248,0.5)";
+      resBox.classList.add("tier-muted");
+      badge.className = "nb-badge nb-badge-info";
       badge.textContent = "TIER 2 LIVE WIKIDATA";
-      badge.style.color = "var(--sky)";
       ans.textContent = `“${raw.trim()}”`;
-      note.textContent = "In the full app, your clock freezes while Wikidata checks this live (100 pts if valid!)";
-      pts.textContent = "Try →";
-      pts.style.color = "var(--sky)";
+      note.textContent = "In the full app, your clock freezes while Wikidata checks this live (100 pts if valid!).";
+      pts.textContent = "→";
       playTierSound("miss", false);
       return;
     }
 
+    const style = TIER_CLASS[hit.tier];
     demoLocked = true;
     demoScore += hit.pts;
     document.getElementById("demo-total").textContent = `${demoScore} pts`;
-    document.getElementById(`pip-${demoIdx}`).style.background = hit.color;
-    document.getElementById("demo-input").disabled = true;
-    document.getElementById("demo-submit").disabled = true;
+    const pip = document.getElementById(`pip-${demoIdx}`);
+    pip.className = `demo-pip ${style.pip}`;
+    demoInput.disabled = true;
+    demoSubmit.disabled = true;
 
-    resBox.style.borderColor = `${hit.color}88`;
-    badge.textContent = `${hit.tier === "googol" ? "ONE IN A GOOGOL" : hit.tier.toUpperCase()} · ${hit.qid}`;
-    badge.style.color = hit.color;
+    resBox.classList.add(style.box);
+    badge.className = `nb-badge ${style.badge}`;
+    badge.textContent = `${style.label} · ${hit.qid}`;
     ans.textContent = `${hit.label}${fuzzy ? " (typo recovered!)" : ""}`;
     note.textContent = hit.note;
     pts.textContent = `+${hit.pts}`;
-    pts.style.color = hit.color;
 
-    const nextBtn = document.getElementById("demo-next");
-    nextBtn.style.display = "inline-flex";
-    nextBtn.textContent = demoIdx < 2 ? "Next Round →" : `Replay Demo (${demoScore}/300) ↻`;
+    demoNext.style.display = "inline-flex";
+    demoNext.textContent = demoIdx < 2 ? "Next Round →" : `Replay (${demoScore}/300) ↻`;
 
-    triggerWarp(hit.pts >= 100 ? 9.5 : hit.pts >= 60 ? 5 : 2, hit.color);
-    if (hit.pts >= 60) triggerBurst(hit.color, hit.pts >= 100 ? 56 : 28);
+    if (hit.pts >= 85) burstConfetti(hit.pts >= 100 ? 32 : 18, resBox);
     playTierSound(hit.tier, false);
   }
 
   document.getElementById("demo-form")?.addEventListener("submit", (e) => {
     e.preventDefault();
-    evaluateDemoGuess(document.getElementById("demo-input").value);
+    evaluateDemoGuess(demoInput.value);
   });
 
-  document.getElementById("demo-next")?.addEventListener("click", () => {
+  demoNext?.addEventListener("click", () => {
     if (demoIdx < 2) {
       demoIdx++;
     } else {
       demoIdx = 0;
       demoScore = 0;
       document.getElementById("demo-total").textContent = "0 pts";
-      [0, 1, 2].forEach((i) => (document.getElementById(`pip-${i}`).style.background = "rgba(255,255,255,0.12)"));
+      [0, 1, 2].forEach((i) => {
+        document.getElementById(`pip-${i}`).className = "demo-pip";
+      });
     }
     renderDemoRound();
   });
@@ -461,14 +398,14 @@
 
   /* ── Screenshot Gallery + Lightbox ──────────────────────────── */
   const SHOTS = {
-    home: { src: "./assets/shot-home.png", url: "googol.app/", cap: "Split flagship Launch Hub with Daily #, Free Unlimited, Multiplayer Rooms, interactive sample card, and tier warp previews." },
-    play: { src: "./assets/shot-play.png", url: "googol.app/play/run_…", cap: "Focus-mode Play Arena with Category Contract Chips, SVG countdown timer ring, orbital trajectory bar, and inline source dispute button." },
-    atlas: { src: "./assets/shot-atlas.png", url: "googol.app/atlas", cap: "The Atlas Explorer: clickable tier histogram, “Test another answer” live checker, sorting, search, and Wikidata QID links." },
-    results: { src: "./assets/shot-results.png", url: "googol.app/results/run_…", cap: "Flight Log Recap with retroactive dispute credit, Unassisted badge, spoiler-free share card, and Echo/Decoy/Googol breakdowns." },
-    lobby: { src: "./assets/shot-v2-lobby.png", url: "googol.app/rooms/CFKLSZ", cap: "Supernova Room pre-launch lobby with shareable 6-char code, Collision −50% badge, live Ready pills, and floating emoji reactions." },
-    reveal: { src: "./assets/shot-v2-room-reveal.png", url: "googol.app/rooms/CFKLSZ", cap: "Synchronized Round Reveal firing real-time hyperspace warp streaks and shockwave ring beside live Race Leaderboard." },
-    auth: { src: "./assets/shot-v2-auth.png", url: "googol.app/auth", cap: "Email + Password account creation secured with scrypt, live 4-segment Cosmic strength meter, and automatic guest progress merge." },
-    leaderboard: { src: "./assets/shot-v2-leaderboard.png", url: "googol.app/leaderboard", cap: "Privacy-safe Daily Leaderboard with Unassisted Only filter, verified account badges, and zero exposed emails." },
+    home: { src: "./assets/shot-home.png", alt: "Googol Launch Hub screenshot", url: "googol.app/", cap: "Split flagship Launch Hub with Daily #, Free Unlimited, Multiplayer Rooms, interactive sample scoring card, and tier previews." },
+    play: { src: "./assets/shot-play.png", alt: "Googol Play Arena screenshot", url: "googol.app/play/run_…", cap: "Focus-mode Play Arena with Category Contract Chips, SVG countdown timer ring, orbital trajectory bar, and inline source dispute button." },
+    atlas: { src: "./assets/shot-atlas.png", alt: "Googol Atlas Explorer screenshot", url: "googol.app/atlas", cap: "The Atlas Explorer: clickable tier histogram, “Test another answer” live checker, sorting, search, and Wikidata QID links." },
+    results: { src: "./assets/shot-results.png", alt: "Googol Flight Log recap screenshot", url: "googol.app/results/run_…", cap: "Flight Log Recap with retroactive dispute credit, Unassisted badge, spoiler-free share card, and Echo/Decoy/Googol breakdowns." },
+    lobby: { src: "./assets/shot-v2-lobby.png", alt: "Googol Supernova Room lobby screenshot", url: "googol.app/rooms/QN3ECV", cap: "Supernova Room pre-launch lobby with shareable 6-char code, Collision −50% badge, live Ready pills, and floating emoji reactions." },
+    reveal: { src: "./assets/shot-v2-room-reveal.png", alt: "Googol Supernova Room reveal screenshot", url: "googol.app/rooms/QN3ECV", cap: "Synchronized Round Reveal firing real-time warp feedback beside the animated Race Leaderboard." },
+    auth: { src: "./assets/shot-v2-auth.png", alt: "Googol authentication page screenshot", url: "googol.app/auth", cap: "Email + Password account creation secured with scrypt, live strength meter, and automatic guest progress merge." },
+    leaderboard: { src: "./assets/shot-v2-leaderboard.png", alt: "Googol global leaderboard screenshot", url: "googol.app/leaderboard", cap: "Privacy-safe Daily Leaderboard with Unassisted Only filter, verified account badges, and zero exposed emails." },
   };
 
   const shotImg = document.getElementById("shot-img");
@@ -479,6 +416,7 @@
       const info = SHOTS[btn.getAttribute("data-shot")];
       if (!info) return;
       shotImg.src = info.src;
+      shotImg.alt = info.alt;
       document.getElementById("shot-url").textContent = info.url;
       document.getElementById("shot-caption").textContent = info.cap;
     });
@@ -488,24 +426,31 @@
   const lightboxImg = document.getElementById("lightbox-img");
   shotImg?.addEventListener("click", () => {
     lightboxImg.src = shotImg.src;
+    lightboxImg.alt = shotImg.alt;
     lightbox.classList.add("open");
   });
-  lightbox?.addEventListener("click", () => lightbox.classList.remove("open"));
+  lightbox?.addEventListener("click", () => {
+    lightbox.classList.remove("open");
+    lightboxImg.removeAttribute("src");
+  });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") lightbox?.classList.remove("open");
+    if (e.key === "Escape" && lightbox?.classList.contains("open")) {
+      lightbox.classList.remove("open");
+      lightboxImg.removeAttribute("src");
+    }
   });
 
   /* ── Empirical Bayes Rarity Lab + SVG Curve ─────────────────── */
   const ALPHA = 40;
   const TIERS = {
-    echo: { label: "ECHO · +10", pts: 10, color: "#60a5fa", warp: 1.4 },
-    decoy: { label: "DECOY · +20", pts: 20, color: "#f43f5e", warp: 2.0 },
-    drifter: { label: "DRIFTER · +35", pts: 35, color: "#34d399", warp: 2.6 },
-    comet: { label: "COMET · +60", pts: 60, color: "#a78bfa", warp: 4.0 },
-    nebula: { label: "NEBULA · +85", pts: 85, color: "#fb923c", warp: 6.0 },
-    googol: { label: "ONE IN A GOOGOL · +100", pts: 100, color: "#f5b731", warp: 9.5 },
+    echo: { label: "ECHO · +10", badge: "nb-badge-info", pts: 10 },
+    decoy: { label: "DECOY · +20", badge: "nb-badge-danger", pts: 20 },
+    drifter: { label: "DRIFTER · +35", badge: "nb-badge-success", pts: 35 },
+    comet: { label: "COMET · +60", badge: "nb-badge-info", pts: 60 },
+    nebula: { label: "NEBULA · +85", badge: "nb-badge-warning", pts: 85 },
+    googol: { label: "ONE IN A GOOGOL · +100", badge: "nb-badge-warning", pts: 100 },
   };
-  let labTier = TIERS.echo;
+  let labKey = "echo";
 
   const priorEl = document.getElementById("lab-prior");
   const playsEl = document.getElementById("lab-plays");
@@ -519,7 +464,7 @@
     const toY = (f) => y0 - Math.min(1, f / maxY) * (y0 - y1);
     document.getElementById("eb-ymax").textContent = `${Math.round(maxY * 100)}%`;
     document.getElementById("eb-grid").innerHTML = [0.25, 0.5, 0.75]
-      .map((r) => `<line x1="${x0}" y1="${y0 - r * (y0 - y1)}" x2="${x1}" y2="${y0 - r * (y0 - y1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`)
+      .map((r) => `<line x1="${x0}" y1="${y0 - r * (y0 - y1)}" x2="${x1}" y2="${y0 - r * (y0 - y1)}" stroke="currentColor" opacity="0.16" stroke-width="1"/>`)
       .join("");
     const pl = document.getElementById("eb-prior-line");
     pl.setAttribute("x1", x0); pl.setAttribute("x2", x1); pl.setAttribute("y1", toY(priorFreq)); pl.setAttribute("y2", toY(priorFreq));
@@ -550,7 +495,8 @@
     const isDisc = discEl.checked && crowdCount === 0 && priorFreq < 0.004;
     const isDecoy = totalPlays >= 25 && share >= 0.045 && share >= Math.max(0.045, priorFreq * 3) && eff < 0.14;
 
-    let id = "googol", reason = "Ultra-rare verified gem — full 100 points.";
+    let id = "googol";
+    let reason = "Ultra-rare verified gem — full 100 points.";
     if (isDisc) { id = "googol"; reason = "First Discovery! Verified live on Wikidata with 0 prior crowd picks."; }
     else if (isDecoy) { id = "decoy"; reason = `Crowd spike: ${(share * 100).toFixed(1)}% picked vs. ${(priorFreq * 100).toFixed(2)}% baseline.`; }
     else if (eff >= 0.045) { id = "echo"; reason = "Common top-of-mind answer with high familiarity or crowd share."; }
@@ -558,11 +504,11 @@
     else if (eff >= 0.0045) { id = "comet"; reason = "Rare pull well outside mainstream recall."; }
     else if (eff >= 0.0012) { id = "nebula"; reason = "Deep cut with very low global recognition."; }
 
-    labTier = TIERS[id];
+    labKey = id;
+    const t = TIERS[id];
     const badge = document.getElementById("lab-badge");
-    badge.textContent = labTier.label;
-    badge.style.background = labTier.color;
-    document.getElementById("lab-out").style.borderColor = `${labTier.color}77`;
+    badge.className = `nb-badge ${t.badge}`;
+    badge.textContent = t.label;
     document.getElementById("lab-eff").textContent = eff * 100 < 0.01 ? "<0.01%" : `${(eff * 100).toFixed(eff * 100 < 1 ? 2 : 1)}%`;
     document.getElementById("lab-reason").textContent = reason;
     drawCurve(priorFreq, totalPlays > 0 ? share : priorFreq, totalPlays, eff);
@@ -588,12 +534,24 @@
     el?.addEventListener("input", updateLab);
     el?.addEventListener("change", updateLab);
   });
-  document.getElementById("lab-warp")?.addEventListener("click", () => {
-    triggerWarp(labTier.warp, labTier.color);
-    if (labTier.pts >= 60) triggerBurst(labTier.color, labTier.pts === 100 ? 52 : 26);
-    playTierSound(labTier.pts === 100 ? "googol" : labTier.pts === 85 ? "nebula" : labTier.pts === 60 ? "comet" : labTier.pts === 35 ? "drifter" : labTier.pts === 20 ? "decoy" : "echo", false);
+  document.getElementById("lab-sound")?.addEventListener("click", (e) => {
+    playTierSound(labKey, true);
+    burstConfetti(labKey === "googol" ? 32 : 16, e.currentTarget);
   });
   updateLab();
+
+  /* ── Active Nav Highlight on Anchor Click ───────────────────── */
+  document.querySelectorAll(".nb-nav-link[href^='#']").forEach((link) => {
+    link.addEventListener("click", () => {
+      const target = link.getAttribute("href");
+      document.querySelectorAll(".nb-nav-link[href^='#']").forEach((l) => {
+        if (l.getAttribute("href") === target) l.setAttribute("aria-current", "page");
+        else l.removeAttribute("aria-current");
+      });
+      const details = link.closest("details");
+      if (details) details.open = false;
+    });
+  });
 
   /* ── Copy Buttons ───────────────────────────────────────────── */
   document.querySelectorAll("[data-copy]").forEach((btn) => {
