@@ -2,7 +2,8 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Flame, Rocket } from "lucide-react";
+import { Flame } from "lucide-react";
+import { RocketSvg } from "@/components/motion/RocketSvg";
 import { TIERS } from "@/lib/engine/constants";
 import { getCosmicZone, scoreToDistanceExponent } from "@/lib/engine/rarity";
 import { ScoreOdometer } from "@/components/motion/ScoreOdometer";
@@ -104,12 +105,18 @@ export function CosmicTrajectoryBar({
         </div>
         <motion.span
           aria-hidden="true"
-          className="absolute top-[-7px] flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-amber-300 bg-slate-950 text-amber-300 shadow-[0_0_16px_rgba(245,158,11,0.75)]"
+          className="absolute top-[-11px] flex -translate-x-1/2 items-center justify-center drop-shadow-[0_0_12px_rgba(245,158,11,0.8)]"
           initial={false}
-          animate={{ left: `${Math.max(3, Math.min(97, exp))}%` }}
+          animate={{ left: `${Math.max(4, Math.min(96, exp))}%` }}
           transition={{ type: "spring", stiffness: 120, damping: 20 }}
         >
-          <Rocket className="h-3.5 w-3.5 rotate-45" />
+          <RocketSvg
+            size={24}
+            accentColor={rareStreak >= 2 ? "#fb923c" : "#38bdf8"}
+            flameColor={rareStreak >= 2 ? "#f59e0b" : "#38bdf8"}
+            thrust={rareStreak >= 2 ? 1 : exp > 5 ? 0.65 : 0.35}
+            className="rotate-90"
+          />
         </motion.span>
         <div className="mt-2 flex justify-between font-mono-num text-[9px] uppercase tracking-wider text-[var(--text-soft)]">
           {MILESTONES.map((m) => (
