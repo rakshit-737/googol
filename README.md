@@ -151,12 +151,12 @@ This repo includes [`vercel.json`](./vercel.json) with strict security headers (
 
 ---
 
-## Roadmap (v2 — Vercel-Native)
+## What's Included (v2 — Vercel-Native)
 
-- **Phase A — Cinematic Motion & Audio:** 60fps `<canvas>` warp starfield scaled by rarity tier, particle bursts, curved orbital probe trajectory, odometer roll counters, and zero-MP3 procedural Web Audio SFX.
-- **Phase B — Email + Password Auth:** Node `crypto.scrypt` hashing (zero native addons on Vercel), opaque SHA-256 hashed DB sessions, email verification & reset via Resend, rate limits, CSRF checks, and automatic guest-progress migration.
-- **Phase C — Supernova Rooms (Simultaneous Multiplayer):** Vercel-native realtime via signed **Ably / Pusher** channels, live typing/locked presence, **Collision Mode** penalties, sequential reveal flips, animated Race Leaderboard, and Galactic Podium.
-- **Phase D — Verified Global Leaderboards & Cloud DB:** Daily #, All-Time Best, Streaks & First Discoveries backed by Turso LibSQL / Neon Postgres + Upstash Redis.
+- **Cinematic Motion & Adaptive Audio:** 60fps `<canvas>` warp starfield scaled by rarity tier, particle bursts, orbital rocket trajectory bar with **Hot Streak** flare, odometer score counters, and zero-MP3 **procedural Web Audio SFX + adaptive cosmic synth soundtrack** (starts muted, independent header toggles).
+- **Email + Password Auth & Guest Migration:** Node 22 `crypto.scrypt` hashing (zero native addons on Vercel), opaque SHA-256 hashed DB sessions, email verification & password reset via Resend (dev console links locally), rate limits + lockout, CSRF `Origin` checks, `/account` profile & probe badge editor, and automatic guest-to-account progress merge.
+- **Supernova Rooms (Simultaneous Multiplayer):** Shareable 6-char room codes, **Ably REST + native browser SSE** (zero client SDK bloat, automatic polling/`BroadcastChannel` fallback locally), **Collision Mode (`-50%` default)** / Unique-Only / Classic, live typing/verifying/locked presence, floating emoji reactions, sequential reveal flips, animated Race Leaderboard, and Galactic Podium with instant rematch.
+- **Verified Global Leaderboards & Turso Ready:** Daily #, Best Run, Top Streaks & 1st Discoveries (`/leaderboard`, `Unassisted Only` filter, zero emails exposed), plus `scripts/migrate_sqlite_to_turso.ts` for 1-command migration to **Turso (LibSQL)** on Vercel.
 
 ---
 
