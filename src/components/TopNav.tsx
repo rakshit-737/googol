@@ -11,13 +11,13 @@ import {
   LogIn,
   Moon,
   Music,
-  Sparkles,
   Sun,
   Trophy,
   Users,
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { GoogolMark } from "@/components/motion/GoogolMark";
 import { soundEngine } from "@/lib/audio";
 import {
   getFxSettings,
@@ -47,6 +47,7 @@ export function TopNav() {
   const [fx, setFx] = useState<FxSettings>({
     launchSpeed: "cinematic",
     keyClicks: true,
+    masterVolume: 0.9,
     sfxVolume: 0.8,
     musicVolume: 0.65,
   });
@@ -116,16 +117,17 @@ export function TopNav() {
         <Link
           href="/"
           onClick={() => soundEngine.playClick()}
-          className="group flex shrink-0 items-center gap-1.5 text-[var(--text)] sm:gap-2"
+          className="group flex shrink-0 items-center gap-2 text-[var(--text)]"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/15 text-[var(--accent-gold)] transition group-hover:scale-105 group-hover:rotate-6 sm:h-8 sm:w-8">
-            <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-          </span>
+          <GoogolMark
+            size={30}
+            className="transition-transform duration-300 group-hover:rotate-12 group-hover:scale-105"
+          />
           <div className="leading-none">
             <span className="font-display text-base font-bold tracking-tight sm:text-lg">
               GOOGOL
             </span>
-            <span className="ml-1.5 hidden rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold text-[var(--accent-cyan)] sm:inline">
+            <span className="ml-1.5 hidden rounded-md border border-[var(--border)] bg-[var(--accent-cyan-soft)] px-1.5 py-0.5 font-mono-num text-[10px] font-semibold text-[var(--accent-cyan)] sm:inline">
               10¹⁰⁰
             </span>
           </div>
@@ -198,6 +200,28 @@ export function TopNav() {
                 <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[var(--text-soft)]">
                   <span>Flight Audio &amp; FX</span>
                   {musicOn && <span className="text-cyan-300">LIVE</span>}
+                </div>
+
+                <div className="flex flex-col gap-1 border-b border-[var(--hairline)] pb-2">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-muted)]">
+                    <span>Master Output</span>
+                    <span className="font-mono-num text-[var(--text)]">
+                      {Math.round(fx.masterVolume * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(fx.masterVolume * 100)}
+                    aria-label="Master volume"
+                    onChange={(e) => {
+                      const v = Number(e.target.value) / 100;
+                      updateFxSettings({ masterVolume: v });
+                      soundEngine.setMasterVolume(v);
+                    }}
+                    className="h-1.5 w-full accent-amber-400"
+                  />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
