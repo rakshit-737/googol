@@ -139,7 +139,7 @@ export default function AuthPage() {
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 py-6">
       <div className="text-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-[var(--accent-gold)]">
           <ShieldCheck className="h-3.5 w-3.5" />
           Secured with scrypt &amp; hashed sessions
         </span>
@@ -177,7 +177,7 @@ export default function AuthPage() {
         </label>
       )}
 
-      <div className="glass-panel rounded-3xl p-6">
+      <div className="instrument-surface rounded-3xl p-6">
         {tab !== "forgot" && (
           <div className="relative mb-5 grid grid-cols-2 rounded-xl border border-[var(--border)] bg-[var(--bg-input)] p-1 text-xs font-semibold">
             {(["login", "register"] as const).map((t) => (
@@ -336,7 +336,7 @@ export default function AuthPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-amber-500 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:opacity-60"
+            className="gold-btn mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold disabled:opacity-60"
           >
             {tab === "forgot" ? (
               <>
