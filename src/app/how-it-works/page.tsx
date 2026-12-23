@@ -11,7 +11,7 @@ export default function HowItWorksPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 py-4">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
+        <div className="coord-label text-[var(--accent-cyan)]">
           Radical Transparency
         </div>
         <h1 className="font-display mt-1 text-3xl font-bold sm:text-4xl">
@@ -25,8 +25,8 @@ export default function HowItWorksPage() {
         </p>
       </div>
 
-      <section className="glass-panel rounded-2xl p-6">
-        <div className="flex items-center gap-2 text-amber-400">
+      <section className="instrument-surface rounded-3xl p-6">
+        <div className="flex items-center gap-2 text-[var(--accent-gold)]">
           <Database className="h-5 w-5" />
           <h2 className="font-display text-lg font-bold text-[var(--text)]">
             1. Three-Tier Hybrid Validation Engine
@@ -75,8 +75,8 @@ export default function HowItWorksPage() {
         </ol>
       </section>
 
-      <section className="glass-panel rounded-2xl p-6">
-        <div className="flex items-center gap-2 text-cyan-400">
+      <section className="instrument-surface rounded-3xl p-6">
+        <div className="flex items-center gap-2 text-[var(--accent-cyan)]">
           <Scale className="h-5 w-5" />
           <h2 className="font-display text-lg font-bold text-[var(--text)]">
             2. Empirical Bayes Rarity Formula
@@ -87,7 +87,7 @@ export default function HowItWorksPage() {
           rarity forever behind an LLM vibe check—Googol smoothly blends
           objective baseline familiarity with real live player picks:
         </p>
-        <pre className="mt-4 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] p-4 font-mono-num text-xs leading-relaxed text-cyan-200">
+        <pre className="mt-4 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg-input)] p-4 font-mono-num text-xs leading-relaxed text-[var(--accent-cyan)]">
 {`familiarity   = 0.45 * log10(effective_pageviews + 1)
               + 2.15 * log10(wikidata_sitelinks + 1)
 
