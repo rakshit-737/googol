@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { wikidataCache } from "@/db/schema";
 import type { WikidataVerificationConfig } from "@/lib/types";
 
@@ -45,10 +45,11 @@ export interface LiveVerificationOutcome {
   entityFoundButWrongCategory?: boolean;
 }
 
-function readCache<T>(key: string): T | null {
+async function readCache<T>(key: string): Promise<T | null> {
   try {
+    await ensureDbReady();
     const db = getDb();
-    const row = db
+    const row = await db
       .select()
       .from(wikidataCache)
       .where(eq(wikidataCache.cacheKey, key))
@@ -61,10 +62,16 @@ function readCache<T>(key: string): T | null {
   }
 }
 
-function writeCache(key: string, payload: unknown, ttlMs = CACHE_TTL_MS): void {
+async function writeCache(
+  key: string,
+  payload: unknown,
+  ttlMs = CACHE_TTL_MS,
+): Promise<void> {
   try {
+    await ensureDbReady();
     const db = getDb();
-    db.insert(wikidataCache)
+    await db
+      .insert(wikidataCache)
       .values({
         cacheKey: key,
         payloadJson: JSON.stringify(payload),
@@ -76,8 +83,7 @@ function writeCache(key: string, payload: unknown, ttlMs = CACHE_TTL_MS): void {
           payloadJson: JSON.stringify(payload),
           expiresAt: Date.now() + ttlMs,
         },
-      })
-      .run();
+      });
   } catch {
     // Non-fatal cache error
   }
@@ -124,7 +130,7 @@ export async function searchWikidataCandidates(
   limit = 5,
 ): Promise<Array<{ id: string; label: string; description: string }>> {
   const cacheKey = `search:${query.toLowerCase().trim()}:${limit}`;
-  const cached = readCache<
+  const cached = await readCache<
     Array<{ id: string; label: string; description: string }>
   >(cacheKey);
   if (cached) return cached;
@@ -146,7 +152,7 @@ export async function searchWikidataCandidates(
       description: item.description ?? "",
     }));
 
-  writeCache(cacheKey, results);
+  await writeCache(cacheKey, results);
   return results;
 }
 
@@ -160,7 +166,7 @@ export async function fetchWikidataEntities(
   const missing: string[] = [];
 
   for (const id of unique) {
-    const cached = readCache<WikidataEntity>(`entity:${id}`);
+    const cached = await readCache<WikidataEntity>(`entity:${id}`);
     if (cached) {
       out[id] = cached;
     } else {
@@ -203,7 +209,7 @@ export async function fetchWikidataEntities(
         claims: raw.claims ?? {},
       };
       out[entity.id] = entity;
-      writeCache(`entity:${entity.id}`, entity);
+      await writeCache(`entity:${entity.id}`, entity);
     }
   }
 
@@ -215,7 +221,7 @@ export async function fetchWikipediaSummary(
 ): Promise<{ wikidataId: string | null; extract: string } | null> {
   const clean = title.trim().replace(/\s+/g, "_");
   const cacheKey = `summary:${clean.toLowerCase()}`;
-  const cached = readCache<{ wikidataId: string | null; extract: string }>(
+  const cached = await readCache<{ wikidataId: string | null; extract: string }>(
     cacheKey,
   );
   if (cached) return cached;
@@ -232,7 +238,7 @@ export async function fetchWikipediaSummary(
     wikidataId: data.wikibase_item ?? null,
     extract: data.extract ?? "",
   };
-  writeCache(cacheKey, result);
+  await writeCache(cacheKey, result);
   return result;
 }
 
@@ -242,7 +248,7 @@ export async function fetchTrailingPageviews(
   if (!enWikiTitle) return 0;
   const article = encodeURIComponent(enWikiTitle.replace(/\s+/g, "_"));
   const cacheKey = `pv:${article.toLowerCase()}`;
-  const cached = readCache<number>(cacheKey);
+  const cached = await readCache<number>(cacheKey);
   if (cached !== null) return cached;
 
   const now = new Date();
@@ -261,7 +267,7 @@ export async function fetchTrailingPageviews(
     (sum, item) => sum + (item.views ?? 0),
     0,
   );
-  writeCache(cacheKey, total);
+  await writeCache(cacheKey, total);
   return total;
 }
 
