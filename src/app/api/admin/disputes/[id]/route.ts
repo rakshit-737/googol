@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb, getSqlite } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import {
   answers,
   disputes,
@@ -58,9 +58,9 @@ export async function PATCH(
       );
     }
 
+    await ensureDbReady();
     const db = getDb();
-    const sqlite = getSqlite();
-    const dispute = db.select().from(disputes).where(eq(disputes.id, id)).get();
+    const dispute = await db.select().from(disputes).where(eq(disputes.id, id)).get();
     if (!dispute) {
       return NextResponse.json({ error: "Dispute not found." }, { status: 404 });
     }
@@ -73,18 +73,18 @@ export async function PATCH(
 
     const now = Date.now();
     if (parsed.data.status === "rejected") {
-      db.update(disputes)
+      await db
+        .update(disputes)
         .set({
           status: "rejected",
           reviewerNote: parsed.data.reviewerNote ?? "Did not meet prompt rules.",
           resolvedAt: now,
         })
-        .where(eq(disputes.id, id))
-        .run();
+        .where(eq(disputes.id, id));
       return NextResponse.json({ id, status: "rejected" });
     }
 
-    const prompt = db
+    const prompt = await db
       .select()
       .from(prompts)
       .where(eq(prompts.id, dispute.promptId))
@@ -98,8 +98,8 @@ export async function PATCH(
     let resolvedAnswerId = "";
     let retroactiveDelta = 0;
 
-    const tx = sqlite.transaction(() => {
-      let existing = db
+    await db.transaction(async (tx) => {
+      let existing = await tx
         .select()
         .from(answers)
         .where(
@@ -132,7 +132,7 @@ export async function PATCH(
           isDecoyOverride: false,
           createdAt: now,
         };
-        db.insert(answers).values(newAnswer).run();
+        await tx.insert(answers).values(newAnswer);
         existing = newAnswer;
       } else {
         resolvedAnswerId = existing.id;
@@ -140,7 +140,7 @@ export async function PATCH(
 
       // Retroactively award points if tied to a rejected/timeout submission
       if (dispute.submissionId) {
-        const sub = db
+        const sub = await tx
           .select()
           .from(submissions)
           .where(eq(submissions.id, dispute.submissionId))
@@ -158,7 +158,8 @@ export async function PATCH(
           const oldPoints = sub.points;
           retroactiveDelta = Math.max(0, cls.points - oldPoints);
 
-          db.update(submissions)
+          await tx
+            .update(submissions)
             .set({
               matchedAnswerId: existing.id,
               status: "accepted",
@@ -170,27 +171,26 @@ export async function PATCH(
               isFirstDiscovery: cls.isFirstDiscovery,
               matchReason: `Retroactively approved via dispute! ${cls.reason}`,
             })
-            .where(eq(submissions.id, sub.id))
-            .run();
+            .where(eq(submissions.id, sub.id));
 
-          db.update(answers)
+          await tx
+            .update(answers)
             .set({ crowdCount: existing.crowdCount + 1 })
-            .where(eq(answers.id, existing.id))
-            .run();
+            .where(eq(answers.id, existing.id));
 
-          const runRow = db
+          const runRow = await tx
             .select()
             .from(runs)
             .where(eq(runs.id, sub.runId))
             .get();
           if (runRow) {
             const newTotal = runRow.totalScore + retroactiveDelta;
-            db.update(runs)
+            await tx
+              .update(runs)
               .set({ totalScore: newTotal })
-              .where(eq(runs.id, runRow.id))
-              .run();
+              .where(eq(runs.id, runRow.id));
 
-            const stats = db
+            const stats = await tx
               .select()
               .from(playerStats)
               .where(eq(playerStats.sessionId, runRow.sessionId))
@@ -207,7 +207,8 @@ export async function PATCH(
                 totalDiscoveries: totalDisc,
                 hitGoogol: cls.tier === "googol",
               });
-              db.update(playerStats)
+              await tx
+                .update(playerStats)
                 .set({
                   bestRunScore: best,
                   totalScoreAllTime: stats.totalScoreAllTime + retroactiveDelta,
@@ -215,14 +216,14 @@ export async function PATCH(
                   unlockedProbesJson: JSON.stringify(unlocked),
                   updatedAt: now,
                 })
-                .where(eq(playerStats.sessionId, runRow.sessionId))
-                .run();
+                .where(eq(playerStats.sessionId, runRow.sessionId));
             }
           }
         }
       }
 
-      db.update(disputes)
+      await tx
+        .update(disputes)
         .set({
           status: "approved",
           resolvedAnswerId,
@@ -231,10 +232,8 @@ export async function PATCH(
             "Verified source and added permanently to the Atlas.",
           resolvedAt: now,
         })
-        .where(eq(disputes.id, id))
-        .run();
+        .where(eq(disputes.id, id));
     });
-    tx();
 
     return NextResponse.json({
       id,
