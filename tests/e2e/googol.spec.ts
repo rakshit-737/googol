@@ -5,12 +5,19 @@ test.describe("Googol end-to-end flows", () => {
     page,
     request,
   }) => {
+    test.setTimeout(60000);
     const consoleErrors: string[] = [];
     page.on("console", (msg) => {
       if (msg.type() === "error") consoleErrors.push(msg.text());
     });
 
     await page.goto("/");
+    const healthRes = await page.request.get("/api/health");
+    expect(healthRes.ok()).toBe(true);
+    const healthJson = await healthRes.json();
+    expect(healthJson.ok).toBe(true);
+    expect(healthJson.driver).toBe("libsql");
+    expect(healthJson.counts.answers).toBeGreaterThan(3000);
     await expect(
       page.getByRole("heading", { name: /Go deeper than the crowd/i }),
     ).toBeVisible();
@@ -256,6 +263,7 @@ test.describe("Googol end-to-end flows", () => {
     // Both automatically transition to Round 1 Reveal!
     await expect(p1.getByText(/Round 1 Reveal/i)).toBeVisible({ timeout: 6000 });
     await expect(p2.getByText(/Round 1 Reveal/i)).toBeVisible({ timeout: 6000 });
+    await p1.waitForTimeout(1400);
     await p1.screenshot({
       path: "/home/rakshit-737/.gemini/antigravity-cli/brain/4c1bc0dd-c5b4-4a9c-9df2-29c8c4a0ee8e/shot-v2-room-reveal.png",
     });
