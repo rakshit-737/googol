@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { users } from "@/db/schema";
 import { mergeGuestIntoUser } from "@/lib/auth/migrate";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  const ipRl = checkRateLimit(`login-ip:${ip}`, 25, 10 * 60_000);
+  const ipRl = await checkRateLimit(`login-ip:${ip}`, 25, 10 * 60_000);
   if (!ipRl.allowed) {
     return NextResponse.json(
       { error: `Too many login attempts. Wait ${ipRl.retryAfterSec}s.` },
@@ -57,8 +57,9 @@ export async function POST(req: Request) {
     }
 
     const email = normalizeEmail(parsed.data.email);
+    await ensureDbReady();
     const db = getDb();
-    const userRow = db
+    const userRow = await db
       .select()
       .from(users)
       .where(eq(users.email, email))
@@ -89,10 +90,10 @@ export async function POST(req: Request) {
       const fails = userRow.failedLoginAttempts + 1;
       const lockedUntil =
         fails >= 5 ? now + Math.min(15 * 60_000, 30_000 * Math.pow(2, fails - 5)) : null;
-      db.update(users)
+      await db
+        .update(users)
         .set({ failedLoginAttempts: fails, lockedUntil, updatedAt: now })
-        .where(eq(users.id, userRow.id))
-        .run();
+        .where(eq(users.id, userRow.id));
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 },
@@ -101,18 +102,18 @@ export async function POST(req: Request) {
 
     // Reset failure counter on clean login
     if (userRow.failedLoginAttempts > 0 || userRow.lockedUntil) {
-      db.update(users)
+      await db
+        .update(users)
         .set({ failedLoginAttempts: 0, lockedUntil: null, updatedAt: now })
-        .where(eq(users.id, userRow.id))
-        .run();
+        .where(eq(users.id, userRow.id));
     }
 
     const guestSessionId = await getGuestSessionId();
     const migration = parsed.data.mergeGuest
-      ? mergeGuestIntoUser(guestSessionId, userRow.id)
+      ? await mergeGuestIntoUser(guestSessionId, userRow.id)
       : { migratedRuns: 0, migratedProbes: 0 };
 
-    const session = createAuthSession(
+    const session = await createAuthSession(
       userRow.id,
       req.headers.get("user-agent"),
     );
