@@ -106,11 +106,32 @@ export function normalizeInput(
   return s;
 }
 
+const QUALIFIER_PREFIX_RE = /^(?:mt|mount|river|lake|island of|city of)\s+/;
+const QUALIFIER_SUFFIX_RE = /\s+(?:national park|wildlife sanctuary|tiger reserve|river|desert|lake|waterfall|falls|strait|mountain|volcano)$/;
+
+/**
+ * Strips unambiguous geographic qualifiers (e.g. "Mount Everest" -> "everest",
+ * "Kaziranga National Park" -> "kaziranga") only when the core name stays >= 4 chars.
+ */
+export function stripGenericQualifier(key: string): string[] {
+  const out: string[] = [];
+  const p = key.replace(QUALIFIER_PREFIX_RE, "").trim();
+  if (p && p !== key && p.length >= 4) out.push(p);
+  const s = key.replace(QUALIFIER_SUFFIX_RE, "").trim();
+  if (s && s !== key && s.length >= 4) out.push(s);
+  if (p && p !== key) {
+    const ps = p.replace(QUALIFIER_SUFFIX_RE, "").trim();
+    if (ps && ps !== p && ps.length >= 4) out.push(ps);
+  }
+  return out;
+}
+
 /**
  * Generates normalized candidate keys for matching:
  * 1) stripped-article normalized key
  * 2) exact-article normalized key (handles "The The", "A Clockwork Orange")
  * 3) conservative singular/plural variants
+ * 4) unambiguous qualifier variants ("Mt. Everest", "River Ganga", "... National Park")
  */
 export function buildLookupVariants(raw: string): string[] {
   const variants = new Set<string>();
@@ -124,6 +145,12 @@ export function buildLookupVariants(raw: string): string[] {
   for (const key of baseKeys) {
     for (const v of singularizeVariants(key)) {
       variants.add(v);
+    }
+    for (const q of stripGenericQualifier(key)) {
+      variants.add(q);
+      for (const qv of singularizeVariants(q)) {
+        variants.add(qv);
+      }
     }
   }
   return Array.from(variants);
