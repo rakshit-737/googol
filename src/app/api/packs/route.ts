@@ -1,19 +1,20 @@
 import { asc } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { answers, packs, prompts } from "@/db/schema";
 
 export async function GET() {
   try {
+    await ensureDbReady();
     const db = getDb();
-    const packRows = db
+    const packRows = await db
       .select()
       .from(packs)
       .orderBy(asc(packs.sortOrder))
       .all();
 
-    const promptRows = db.select().from(prompts).all();
-    const answerRows = db
+    const promptRows = await db.select().from(prompts).all();
+    const answerRows = await db
       .select({ promptId: answers.promptId })
       .from(answers)
       .all();
