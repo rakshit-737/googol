@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, X } from "lucide-react";
-import { useWarp } from "@/components/motion/CosmicCanvas";
+import { ViewportPortal, useWarp } from "@/components/motion/CosmicCanvas";
 import { RocketSvg } from "@/components/motion/RocketSvg";
 import { ScoreOdometer } from "@/components/motion/ScoreOdometer";
 import { soundEngine } from "@/lib/audio";
@@ -43,6 +43,7 @@ export function FlightReplayModal({
     triggerConfetti,
     triggerSmokePlume,
     triggerShake,
+    boostFlight,
   } = useWarp();
 
   const [idx, setIdx] = useState(-1); // -1 = ignition, 0..n-1 = prompts, n = finish
@@ -71,6 +72,11 @@ export function FlightReplayModal({
           setAltitude(exp);
           soundEngine.setAltitude(exp);
           soundEngine.playTierReveal(step.tier);
+          boostFlight(
+            step.tier === "googol" ? 32 : step.tier === "nebula" ? 24 : step.tier === "comet" ? 16 : 8,
+            TIERS[step.tier].color,
+            step.tier === "stall" ? "stall" : step.tier === "decoy" ? "decoy" : step.tier === "googol" ? "googol" : "normal",
+          );
           if (step.tier === "googol" || step.tier === "nebula") {
             triggerSonicBoom(TIERS[step.tier].color);
             triggerWarp(step.tier === "googol" ? 10 : 6.5, TIERS[step.tier].color);
@@ -121,6 +127,7 @@ export function FlightReplayModal({
   const activeColor = current ? TIERS[current.tier].color : "#f5b731";
 
   return (
+    <ViewportPortal>
     <div
       data-testid="flight-replay-modal"
       className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
@@ -257,5 +264,6 @@ export function FlightReplayModal({
         ))}
       </div>
     </div>
+    </ViewportPortal>
   );
 }
