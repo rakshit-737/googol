@@ -42,10 +42,10 @@ export function CosmicTrajectoryBar({
           <ScoreOdometer
             value={totalScore}
             suffix=" pts"
-            className="text-sm font-bold text-amber-300"
+            className="text-sm font-bold text-[var(--accent-gold)]"
           />
           <span className="text-[var(--text-soft)]">·</span>
-          <span className="font-mono-num text-cyan-300">
+          <span className="font-mono-num text-[var(--accent-cyan)]">
             10<sup>{exp}</sup>
           </span>
           <span className="hidden text-[var(--text-soft)] sm:inline">·</span>
@@ -95,9 +95,13 @@ export function CosmicTrajectoryBar({
 
       {/* Living Orbital Trajectory Track with Rocket Probe */}
       <div className="relative mt-4 pb-3">
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-700/35">
+        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-500/25">
           <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-blue-400 via-violet-400 via-orange-400 to-amber-300"
+            className="h-full rounded-full"
+            style={{
+              backgroundImage:
+                "linear-gradient(90deg, #38bdf8 0%, #a78bfa 35%, #fb923c 68%, #f5b731 100%)",
+            }}
             initial={false}
             animate={{ width: `${Math.max(3, exp)}%` }}
             transition={{ type: "spring", stiffness: 120, damping: 20 }}
