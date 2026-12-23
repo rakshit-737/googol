@@ -14,8 +14,10 @@ import {
   Leaf,
   Map as MapIcon,
   Mountain,
+  Music,
   Palette,
   Play,
+  Rocket,
   Search,
   Sparkles,
   Trophy,
@@ -52,6 +54,8 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   palette: Palette,
   map: MapIcon,
   mountain: Mountain,
+  music: Music,
+  rocket: Rocket,
   flame: Flame,
 };
 
@@ -231,14 +235,18 @@ export default function PacksPage() {
                     </span>
                     <span
                       className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                        pk.scope === "regional"
-                          ? "border-violet-400/40 bg-violet-500/15 text-[var(--accent-violet)]"
-                          : "border-cyan-400/30 bg-cyan-500/10 text-[var(--accent-cyan)]"
+                        pk.id === "pack-india"
+                          ? "border-amber-400/50 bg-amber-500/15 text-[var(--accent-gold)]"
+                          : pk.scope === "regional"
+                            ? "border-violet-400/40 bg-violet-500/15 text-[var(--accent-violet)]"
+                            : "border-cyan-400/30 bg-cyan-500/10 text-[var(--accent-cyan)]"
                       }`}
                     >
-                      {pk.scope === "regional"
-                        ? `Regional · ${pk.regionCode}`
-                        : "Global"}
+                      {pk.id === "pack-india"
+                        ? "Featured · IN"
+                        : pk.scope === "regional"
+                          ? `Regional · ${pk.regionCode}`
+                          : "Global"}
                     </span>
                   </div>
 
