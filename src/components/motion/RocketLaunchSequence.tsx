@@ -221,12 +221,12 @@ export function RocketLaunchSequence({
 
   const flightSec = turboMode ? 0.34 : (BASE_MS[result.tier] ?? 950) / 1000;
   const rocketYFrames = isStall
-    ? ["38vh", "22vh", "44vh"]
+    ? ["22vh", "6vh", "14vh"]
     : isDecoy
-      ? ["42vh", "-2vh", "22vh"]
+      ? ["34vh", "-6vh", "12vh"]
       : result.tier === "echo"
-        ? ["40vh", "8vh"]
-        : ["42vh", "-60vh"];
+        ? ["36vh", "4vh"]
+        : ["42vh", "-62vh"];
 
   const needleDeg = -90 + (1 - Math.min(100, needlePct) / 100) * 180;
 
@@ -356,28 +356,30 @@ export function RocketLaunchSequence({
         initial={{ opacity: 0, scale: 0.72, y: 26 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{
-          delay: flightSec * 0.24,
+          delay: flightSec * 0.2,
           type: "spring",
           stiffness: 320,
           damping: 20,
         }}
-        className="pointer-events-none absolute inset-x-0 bottom-[16%] z-20 flex flex-col items-center gap-1.5 px-4 text-center"
+        className="pointer-events-none absolute inset-x-0 bottom-[8%] z-20 flex flex-col items-center gap-1.5 px-4 text-center"
       >
-        <span
-          className="inline-flex items-center gap-1.5 rounded-full border border-black/20 px-4 py-1 text-xs font-extrabold uppercase tracking-[0.2em] text-slate-950 shadow-2xl"
-          style={{ backgroundColor: meta.color }}
-        >
-          {result.isFirstDiscovery && <Sparkles className="h-3.5 w-3.5" />}
-          {result.isFirstDiscovery ? "FIRST DISCOVERY!" : result.tierLabel}
-        </span>
-        <div
-          className="font-mono-num text-5xl font-extrabold drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)] sm:text-6xl"
-          style={{ color: meta.color }}
-        >
-          +{result.points}
-        </div>
-        <div className="text-xs font-medium text-slate-300/90">
-          {callLabel} · Tap or press Space to skip
+        <div className="flex flex-col items-center gap-1 rounded-3xl border border-white/15 bg-slate-950/70 px-6 py-3.5 shadow-2xl backdrop-blur-md">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full border border-black/20 px-4 py-1 text-xs font-extrabold uppercase tracking-[0.2em] text-slate-950 shadow-lg"
+            style={{ backgroundColor: meta.color }}
+          >
+            {result.isFirstDiscovery && <Sparkles className="h-3.5 w-3.5" />}
+            {result.isFirstDiscovery ? "FIRST DISCOVERY!" : result.tierLabel}
+          </span>
+          <div
+            className="font-mono-num text-5xl font-extrabold drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)] sm:text-6xl"
+            style={{ color: meta.color }}
+          >
+            +{result.points}
+          </div>
+          <div className="text-xs font-medium text-slate-200/90">
+            {callLabel} · Tap or press Space to skip
+          </div>
         </div>
       </motion.div>
     </div>
