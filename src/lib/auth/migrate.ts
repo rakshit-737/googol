@@ -1,24 +1,24 @@
 import { eq } from "drizzle-orm";
-import { getDb, getSqlite } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { disputes, playerStats, runs } from "@/db/schema";
 
 /**
  * Safely merges an anonymous guest session's runs, disputes, streaks,
  * discoveries, and unlocked probes into a newly registered or logged-in account.
  */
-export function mergeGuestIntoUser(
+export async function mergeGuestIntoUser(
   guestSessionId: string | null,
   userId: string,
-): { migratedRuns: number; migratedProbes: number } {
+): Promise<{ migratedRuns: number; migratedProbes: number }> {
   if (!guestSessionId) return { migratedRuns: 0, migratedProbes: 0 };
 
+  await ensureDbReady();
   const db = getDb();
-  const sqlite = getSqlite();
   let migratedRuns = 0;
   let migratedProbes = 0;
 
-  const tx = sqlite.transaction(() => {
-    const guestRuns = db
+  await db.transaction(async (tx) => {
+    const guestRuns = await tx
       .select()
       .from(runs)
       .where(eq(runs.sessionId, guestSessionId))
@@ -26,35 +26,29 @@ export function mergeGuestIntoUser(
 
     const unlinkedGuestRuns = guestRuns.filter((r) => !r.userId);
     for (const r of unlinkedGuestRuns) {
-      db.update(runs)
-        .set({ userId })
-        .where(eq(runs.id, r.id))
-        .run();
+      await tx.update(runs).set({ userId }).where(eq(runs.id, r.id));
       migratedRuns++;
     }
 
-    const guestDisputes = db
+    const guestDisputes = await tx
       .select()
       .from(disputes)
       .where(eq(disputes.sessionId, guestSessionId))
       .all();
     for (const d of guestDisputes) {
       if (!d.userId) {
-        db.update(disputes)
-          .set({ userId })
-          .where(eq(disputes.id, d.id))
-          .run();
+        await tx.update(disputes).set({ userId }).where(eq(disputes.id, d.id));
       }
     }
 
-    const guestStats = db
+    const guestStats = await tx
       .select()
       .from(playerStats)
       .where(eq(playerStats.sessionId, guestSessionId))
       .get();
 
     const userStatsKey = `user:${userId}`;
-    const existingUserStats = db
+    const existingUserStats = await tx
       .select()
       .from(playerStats)
       .where(eq(playerStats.sessionId, userStatsKey))
@@ -74,7 +68,8 @@ export function mergeGuestIntoUser(
             ? existingUserStats.lastDailyDate
             : guestStats.lastDailyDate;
 
-        db.update(playerStats)
+        await tx
+          .update(playerStats)
           .set({
             userId,
             currentStreak: Math.max(
@@ -98,34 +93,30 @@ export function mergeGuestIntoUser(
             unlockedProbesJson: JSON.stringify(merged),
             updatedAt: Date.now(),
           })
-          .where(eq(playerStats.sessionId, userStatsKey))
-          .run();
+          .where(eq(playerStats.sessionId, userStatsKey));
       } else {
         migratedProbes = guestProbes.length;
-        db.insert(playerStats)
-          .values({
-            sessionId: userStatsKey,
-            userId,
-            currentStreak: guestStats.currentStreak,
-            maxStreak: guestStats.maxStreak,
-            lastDailyDate: guestStats.lastDailyDate,
-            totalRuns: guestStats.totalRuns,
-            totalScoreAllTime: guestStats.totalScoreAllTime,
-            totalDiscoveries: guestStats.totalDiscoveries,
-            bestRunScore: guestStats.bestRunScore,
-            unlockedProbesJson: guestStats.unlockedProbesJson,
-            updatedAt: Date.now(),
-          })
-          .run();
+        await tx.insert(playerStats).values({
+          sessionId: userStatsKey,
+          userId,
+          currentStreak: guestStats.currentStreak,
+          maxStreak: guestStats.maxStreak,
+          lastDailyDate: guestStats.lastDailyDate,
+          totalRuns: guestStats.totalRuns,
+          totalScoreAllTime: guestStats.totalScoreAllTime,
+          totalDiscoveries: guestStats.totalDiscoveries,
+          bestRunScore: guestStats.bestRunScore,
+          unlockedProbesJson: guestStats.unlockedProbesJson,
+          updatedAt: Date.now(),
+        });
       }
 
-      db.update(playerStats)
+      await tx
+        .update(playerStats)
         .set({ userId })
-        .where(eq(playerStats.sessionId, guestSessionId))
-        .run();
+        .where(eq(playerStats.sessionId, guestSessionId));
     }
   });
-  tx();
 
   return { migratedRuns, migratedProbes };
 }
