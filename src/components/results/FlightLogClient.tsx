@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { AtlasExplorer } from "@/components/atlas/AtlasExplorer";
 import { DisputeModal } from "@/components/disputes/DisputeModal";
+import { AltitudeRail } from "@/components/motion/AltitudeRail";
 import { useWarp } from "@/components/motion/CosmicCanvas";
 import { FlightReplayModal } from "@/components/results/FlightReplayModal";
 import { TIERS } from "@/lib/engine/constants";
@@ -177,6 +178,7 @@ export function FlightLogClient({ runId }: { runId: string }) {
 
   return (
     <div className="flex flex-col gap-6 pb-10">
+      <AltitudeRail totalScore={data.run.totalScore} />
       {/* Hero Summary Card */}
       <section className="glass-panel rounded-3xl p-6 sm:p-8">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
