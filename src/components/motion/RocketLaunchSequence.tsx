@@ -251,6 +251,20 @@ export function RocketLaunchSequence({
         />
       )}
 
+      {/* One in a Googol radiant golden lens burst */}
+      {isGoogol && flashColor && (
+        <div
+          aria-hidden="true"
+          className="googol-ray-burst pointer-events-none absolute h-[520px] w-[520px] rounded-full"
+          style={{
+            background:
+              "repeating-conic-gradient(from 0deg, rgba(254,240,138,0.42) 0deg 6deg, transparent 6deg 30deg)",
+            maskImage: "radial-gradient(circle, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 68%)",
+            WebkitMaskImage: "radial-gradient(circle, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 68%)",
+          }}
+        />
+      )}
+
       {/* Decoy Red Crowd-Spike Barrier */}
       {showBarrier && (
         <div
