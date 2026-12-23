@@ -196,9 +196,9 @@ def main() -> None:
                     a["baselinePageviews"] = w["pageviews"]
                 if wd:
                     a["baselineSitelinks"] = wd["sitelinks"]
-                    if wd["description"]:
+                    if wd["description"] and "disambiguation" not in wd["description"].lower():
                         a["explanation"] = wd["description"]
-                    elif w["description"]:
+                    elif w["description"] and "disambiguation" not in w["description"].lower():
                         a["explanation"] = w["description"]
                     raw_aliases = list(a.get("aliases") or [])
                     if wd.get("label") and wd["label"].lower() != a["canonicalLabel"].lower():
@@ -212,7 +212,7 @@ def main() -> None:
                             clean_al.append(ac)
                             seen_al.add(ac.lower())
                     a["aliases"] = clean_al[:12]
-                elif w["description"]:
+                elif w["description"] and "disambiguation" not in w["description"].lower():
                     a["explanation"] = w["description"]
                 if qid:
                     seen_qids.add(qid)
