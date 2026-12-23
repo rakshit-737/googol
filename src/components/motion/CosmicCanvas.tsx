@@ -40,10 +40,11 @@ export function useWarp() {
   return useContext(WarpContext);
 }
 
-interface Star { x: number; y: number; z: number; pz: number; size: number; tint: string }
+interface Star { x: number; y: number; z: number; pz: number; size: number; tint: string; phase: number }
 interface Cloud { x: number; y: number; r: number; vx: number; alpha: number }
 interface Asteroid { x: number; y: number; r: number; rot: number; vrot: number; speed: number; pts: Array<[number, number]> }
 interface Comet { x: number; y: number; vx: number; vy: number; len: number; alpha: number }
+interface Meteor { x: number; y: number; vx: number; vy: number; life: number; len: number }
 interface Particle {
   x: number; y: number; vx: number; vy: number;
   life: number; maxLife: number; color: string; size: number;
@@ -74,6 +75,7 @@ export function CosmicCanvasProvider({
   const { theme } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const flightRef = useRef<HTMLDivElement>(null);
+  const flightTimerRef = useRef<number | null>(null);
   const themeRef = useRef(theme);
   themeRef.current = theme;
 
@@ -82,6 +84,7 @@ export function CosmicCanvasProvider({
     clouds: [] as Cloud[],
     asteroids: [] as Asteroid[],
     comets: [] as Comet[],
+    meteors: [] as Meteor[],
     speedLines: [] as SpeedLine[],
     particles: [] as Particle[],
     rings: [] as Ring[],
@@ -118,6 +121,10 @@ export function CosmicCanvasProvider({
     (velocity = 22, color = "#f5b731", kind: FlightKind = "normal") => {
       const st = stateRef.current;
       if (st.reducedMotion) return;
+      if (flightTimerRef.current !== null) {
+        window.clearTimeout(flightTimerRef.current);
+        flightTimerRef.current = null;
+      }
       st.thrustColor = color;
       if (kind === "stall") {
         st.pageVelY += 3.2;
@@ -131,7 +138,8 @@ export function CosmicCanvasProvider({
         st.flightVel = Math.max(st.flightVel, 14);
         st.thrustGlow = 0.85;
         st.shakePower = Math.max(st.shakePower, 9);
-        window.setTimeout(() => {
+        flightTimerRef.current = window.setTimeout(() => {
+          flightTimerRef.current = null;
           stateRef.current.pageVelY = 14;
         }, 170);
         return;
@@ -142,7 +150,8 @@ export function CosmicCanvasProvider({
       st.warpBoost = Math.max(st.warpBoost, kind === "googol" ? 10 : Math.min(7, velocity * 0.26));
       st.warpColor = color;
       st.pageVelY = 4.6; // brief T-0 compression squash
-      window.setTimeout(() => {
+      flightTimerRef.current = window.setTimeout(() => {
+        flightTimerRef.current = null;
         stateRef.current.pageVelY = kind === "googol" ? -11 : -7;
       }, 95);
     },
@@ -259,17 +268,23 @@ export function CosmicCanvasProvider({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
+    let lastW = window.innerWidth;
+    let lastH = window.innerHeight;
+
     const initScene = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const starCount = Math.min(180, Math.floor((w * h) / 7200));
+      lastW = w;
+      lastH = h;
+      const starCount = Math.min(200, Math.floor((w * h) / 6400));
       stateRef.current.stars = Array.from({ length: starCount }, (_, i) => ({
         x: (Math.random() - 0.5) * 1800,
         y: (Math.random() - 0.5) * 1100,
         z: Math.random() * 920 + 80,
         pz: 920,
-        size: Math.random() * 1.65 + 0.4,
+        size: Math.random() * 1.7 + 0.4,
         tint: STAR_TINTS[i % STAR_TINTS.length],
+        phase: Math.random() * Math.PI * 2,
       }));
       stateRef.current.clouds = Array.from({ length: 14 }, (_, i) => ({
         x: (i / 14) * w,
@@ -295,13 +310,22 @@ export function CosmicCanvasProvider({
         len: 70 + i * 35,
         alpha: 0.55 - i * 0.1,
       }));
-      stateRef.current.speedLines = Array.from({ length: 28 }, (_, i) => ({
+      stateRef.current.speedLines = Array.from({ length: 30 }, (_, i) => ({
         x: i % 2 === 0 ? Math.random() * w * 0.2 : w - Math.random() * w * 0.2,
         y: Math.random() * h,
-        len: 36 + Math.random() * 88,
+        len: 42 + Math.random() * 96,
         speed: 14 + Math.random() * 16,
-        alpha: 0.22 + Math.random() * 0.38,
+        alpha: 0.24 + Math.random() * 0.4,
       }));
+    };
+
+    const onResize = () => {
+      resize();
+      const nw = window.innerWidth;
+      const nh = window.innerHeight;
+      if (Math.abs(nw - lastW) > 120 || Math.abs(nh - lastH) > 120) {
+        initScene();
+      }
     };
 
     const onMouseMove = (e: MouseEvent) => {
@@ -311,13 +335,14 @@ export function CosmicCanvasProvider({
 
     resize();
     initScene();
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", onResize);
     window.addEventListener("mousemove", onMouseMove);
 
     const drawGantry = (w: number, h: number, alt: number, isLight: boolean) => {
-      if (alt >= 22) return;
+      // Keep narrow mobile viewports free of lattice clutter behind body copy
+      if (alt >= 22 || w < 960) return;
       const drop = alt * 18;
-      const alpha = Math.max(0, 1 - alt / 22) * (isLight ? 0.22 : 0.38);
+      const alpha = Math.max(0, 1 - alt / 22) * (isLight ? 0.16 : 0.34);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.strokeStyle = isLight ? "#334155" : "#94a3b8";
@@ -633,7 +658,8 @@ export function CosmicCanvasProvider({
               ctx.lineTo(sx, sy);
               ctx.stroke();
             }
-            ctx.globalAlpha = alpha * (isLight ? 0.45 : 0.78);
+            const twinkle = 0.72 + 0.28 * Math.sin(st.phaseTime * 2.2 + s.phase);
+            ctx.globalAlpha = alpha * twinkle * (isLight ? 0.45 : 0.85);
             ctx.fillStyle = isLight ? "#0f172a" : s.tint;
             ctx.beginPath();
             ctx.arc(sx, sy, s.size * (0.65 + alpha * 0.75), 0, Math.PI * 2);
@@ -701,6 +727,42 @@ export function CosmicCanvasProvider({
         ctx.restore();
       }
 
+      // 8b. Periodic shooting stars / meteors in stratosphere & deep space
+      if (!reducedMotion && st.altitude >= 12) {
+        if (Math.random() < 0.012 && st.meteors.length < 2) {
+          st.meteors.push({
+            x: Math.random() * w * 0.75,
+            y: Math.random() * h * 0.35,
+            vx: 9 + Math.random() * 7,
+            vy: 4 + Math.random() * 3.5,
+            life: 1,
+            len: 95 + Math.random() * 75,
+          });
+        }
+        ctx.save();
+        for (let i = st.meteors.length - 1; i >= 0; i--) {
+          const m = st.meteors[i];
+          m.x += m.vx;
+          m.y += m.vy + rush * 0.4;
+          m.life -= 0.028;
+          if (m.life <= 0) {
+            st.meteors.splice(i, 1);
+            continue;
+          }
+          const mg = ctx.createLinearGradient(m.x, m.y, m.x - m.len, m.y - m.len * 0.42);
+          mg.addColorStop(0, `rgba(255,255,255,${(m.life * 0.9).toFixed(3)})`);
+          mg.addColorStop(0.35, `rgba(186,230,253,${(m.life * 0.55).toFixed(3)})`);
+          mg.addColorStop(1, "rgba(186,230,253,0)");
+          ctx.strokeStyle = mg;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(m.x, m.y);
+          ctx.lineTo(m.x - m.len, m.y - m.len * 0.42);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // 9. Edge Plasma Speed-Lines during rocket surge
       if (!reducedMotion && rush > 3) {
         const lineAlpha = Math.min(0.85, (rush - 3) / 18);
@@ -719,15 +781,24 @@ export function CosmicCanvasProvider({
         ctx.restore();
       }
 
-      // 10. Bottom-Edge Thruster Afterburner Glow during liftoff / climb
+      // 10. Bottom-Edge Thruster Afterburner Glow + Shock-Diamond Core during liftoff / climb
       if (st.thrustGlow > 0.02) {
         ctx.save();
         const tg = ctx.createRadialGradient(w / 2, h + 40, 20, w / 2, h + 40, Math.max(w * 0.52, 340));
         tg.addColorStop(0, st.thrustColor);
         tg.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.globalAlpha = st.thrustGlow * 0.36;
+        ctx.globalAlpha = st.thrustGlow * 0.4;
         ctx.fillStyle = tg;
         ctx.fillRect(0, h * 0.45, w, h * 0.55);
+
+        // Incandescent white-hot inner nozzle core
+        const cg = ctx.createRadialGradient(w / 2, h + 12, 4, w / 2, h + 12, Math.min(w * 0.28, 220));
+        cg.addColorStop(0, "rgba(254,249,195,0.9)");
+        cg.addColorStop(0.45, st.thrustColor);
+        cg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.globalAlpha = st.thrustGlow * 0.45;
+        ctx.fillStyle = cg;
+        ctx.fillRect(0, h * 0.72, w, h * 0.28);
         ctx.restore();
       }
 
@@ -807,7 +878,8 @@ export function CosmicCanvasProvider({
           let sx = 0;
           let sy = st.pageOffsetY;
           if (st.shakePower > 0.2) {
-            sx = (Math.random() - 0.5) * 2 * st.shakePower;
+            const maxX = w < 640 ? Math.min(st.shakePower, 5) : st.shakePower;
+            sx = (Math.random() - 0.5) * 2 * maxX;
             sy += (Math.random() - 0.5) * 2 * st.shakePower;
             st.shakePower *= 0.84;
           } else {
@@ -837,7 +909,11 @@ export function CosmicCanvasProvider({
 
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", resize);
+      if (flightTimerRef.current !== null) {
+        window.clearTimeout(flightTimerRef.current);
+        flightTimerRef.current = null;
+      }
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("mousemove", onMouseMove);
     };
   }, []);
