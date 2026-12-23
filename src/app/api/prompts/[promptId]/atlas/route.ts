@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { answers, prompts, runs, submissions } from "@/db/schema";
 import { TIERS, TIER_ORDER } from "@/lib/engine/constants";
 import { normalizeInput } from "@/lib/engine/normalize";
@@ -23,8 +23,9 @@ export async function GET(
       );
     }
 
+    await ensureDbReady();
     const db = getDb();
-    const prompt = db
+    const prompt = await db
       .select()
       .from(prompts)
       .where(eq(prompts.id, promptId))
@@ -34,23 +35,24 @@ export async function GET(
     }
 
     // Spoiler guard: session must have finalized this prompt in at least one run
-    const userRuns = db
+    const userRuns = await db
       .select()
       .from(runs)
       .where(eq(runs.sessionId, sessionId))
       .all();
 
     const userRunIds = new Set(userRuns.map((r) => r.id));
-    const unlocked = db
-      .select()
-      .from(submissions)
-      .where(eq(submissions.promptId, promptId))
-      .all()
-      .some(
-        (s) =>
-          userRunIds.has(s.runId) &&
-          (s.status === "accepted" || s.status === "timeout"),
-      );
+    const unlocked = (
+      await db
+        .select()
+        .from(submissions)
+        .where(eq(submissions.promptId, promptId))
+        .all()
+    ).some(
+      (s) =>
+        userRunIds.has(s.runId) &&
+        (s.status === "accepted" || s.status === "timeout"),
+    );
 
     if (!unlocked) {
       return NextResponse.json(
@@ -106,7 +108,7 @@ export async function GET(
       }
     }
 
-    const allAnswers = db
+    const allAnswers = await db
       .select()
       .from(answers)
       .where(eq(answers.promptId, promptId))
