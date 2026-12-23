@@ -10,6 +10,7 @@ import {
   EyeOff,
   Flag,
   Globe2,
+  HelpCircle,
   Info,
   Send,
   SkipForward,
@@ -22,7 +23,7 @@ import { DisputeModal } from "@/components/disputes/DisputeModal";
 import { CosmicTrajectoryBar } from "@/components/game/CosmicTrajectoryBar";
 import { TimerRing } from "@/components/game/TimerRing";
 import { AltitudeRail } from "@/components/motion/AltitudeRail";
-import { useWarp } from "@/components/motion/CosmicCanvas";
+import { ViewportPortal, useWarp } from "@/components/motion/CosmicCanvas";
 import { RocketLaunchSequence } from "@/components/motion/RocketLaunchSequence";
 import { ScoreOdometer } from "@/components/motion/ScoreOdometer";
 import { soundEngine } from "@/lib/audio";
@@ -82,6 +83,7 @@ export function PlayArena({ runId }: { runId: string }) {
   } | null>(null);
   const [cooldownActive, setCooldownActive] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [disputeSeed, setDisputeSeed] = useState<{
     submissionId?: string | null;
     guess: string;
@@ -270,11 +272,11 @@ export function PlayArena({ runId }: { runId: string }) {
     return () => soundEngine.setMusicMode("ambient");
   }, [run, lockedResult, verifying, launchingSeq, remainingSec]);
 
-  // Countdown tick (pauses automatically while verifying, launching, locked, or dispute modal open)
+  // Countdown tick (pauses automatically while verifying, launching, locked, rules, or dispute modal open)
   useEffect(() => {
     if (!run || !activePrompt || loading) return;
     if (run.timerSeconds <= 0) return;
-    if (verifying || lockedResult || launchingSeq || disputeOpen) return;
+    if (verifying || lockedResult || launchingSeq || disputeOpen || rulesOpen) return;
 
     const interval = setInterval(() => {
       setRemainingSec((prev) => {
@@ -298,15 +300,16 @@ export function PlayArena({ runId }: { runId: string }) {
     lockedResult,
     launchingSeq,
     disputeOpen,
+    rulesOpen,
     submitAnswer,
   ]);
 
   // Autofocus input when a new prompt begins
   useEffect(() => {
-    if (!loading && !lockedResult && activePrompt && !disputeOpen) {
+    if (!loading && !lockedResult && activePrompt && !disputeOpen && !rulesOpen) {
       inputRef.current?.focus();
     }
-  }, [currentIndex, loading, lockedResult, activePrompt, disputeOpen]);
+  }, [currentIndex, loading, lockedResult, activePrompt, disputeOpen, rulesOpen]);
 
   const handleAdvance = useCallback(() => {
     if (!lockedResult) return;
@@ -372,11 +375,24 @@ export function PlayArena({ runId }: { runId: string }) {
           <span className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono-num text-xs font-bold text-[var(--text)]">
             {currentIndex + 1} / {prompts.length}
           </span>
-          <span className="rounded-lg bg-cyan-500/10 px-2.5 py-1 text-xs font-medium text-cyan-300">
+          <span className="rounded-lg bg-cyan-500/10 px-2.5 py-1 text-xs font-medium text-[var(--accent-cyan)]">
             {run.mode === "daily" && run.dayNumber
               ? `Daily #${run.dayNumber}`
               : run.mode.toUpperCase()}
           </span>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              setRulesOpen(true);
+            }}
+            aria-label="Rules and scoring guide"
+            title="Rules & scoring math (pauses timer)"
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-[11px] font-medium text-[var(--text-muted)] transition hover:border-amber-400/50 hover:text-[var(--text)]"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Rules</span>
+          </button>
           {!unassisted && (
             <span
               title="Tab left focus during this run — still valid, badge omitted."
@@ -391,7 +407,7 @@ export function PlayArena({ runId }: { runId: string }) {
         <TimerRing
           remainingSec={remainingSec}
           totalSec={run.timerSeconds}
-          paused={Boolean(lockedResult || launchingSeq || disputeOpen)}
+          paused={Boolean(lockedResult || launchingSeq || disputeOpen || rulesOpen)}
           verifying={verifying}
         />
       </div>
@@ -459,7 +475,7 @@ export function PlayArena({ runId }: { runId: string }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10 }}
           transition={{ duration: 0.22 }}
-          className="glass-panel relative overflow-hidden flex flex-col gap-5 rounded-3xl p-6 sm:p-9"
+          className="instrument-surface relative flex flex-col gap-5 overflow-hidden rounded-3xl p-6 sm:p-9"
         >
           <div
             aria-hidden="true"
@@ -483,9 +499,9 @@ export function PlayArena({ runId }: { runId: string }) {
           </h1>
 
           {/* Explicit Category Contract (kills Krillion's rule ambiguity!) */}
-          <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-input)]/70 p-3.5 text-xs text-[var(--text-muted)]">
+          <div className="flex flex-col gap-1.5 border-y border-[var(--hairline)] py-3 text-xs text-[var(--text-muted)]">
             <div className="flex items-start gap-2">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-400" />
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-cyan)]" />
               <div className="leading-relaxed">
                 <strong className="text-[var(--text)]">Accepts:</strong>{" "}
                 {activePrompt.contract.accepts}
@@ -744,6 +760,91 @@ export function PlayArena({ runId }: { runId: string }) {
         submissionId={disputeSeed.submissionId}
         initialGuess={disputeSeed.guess}
       />
+
+      {rulesOpen && (
+        <ViewportPortal>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rules-modal-title"
+            onClick={() => setRulesOpen(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{ backgroundColor: "var(--bg-elevated)" }}
+              className="relative flex max-h-[88dvh] w-full max-w-lg flex-col gap-3.5 overflow-y-auto rounded-3xl border border-[var(--border-strong)] p-6 text-xs shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-[var(--accent-cyan)]">
+                    Timer Paused · Open Rules
+                  </div>
+                  <h2 id="rules-modal-title" className="font-display mt-0.5 text-xl font-bold text-[var(--text)]">
+                    How Googol Scores &amp; Verifies
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRulesOpen(false)}
+                  aria-label="Close rules guide"
+                  className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-white/10 hover:text-[var(--text)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-input)]/70 p-3 leading-relaxed text-[var(--text-muted)]">
+                <strong className="text-[var(--text)]">Forgiving Matching:</strong> Leading articles (<em>&ldquo;The&rdquo;</em>), accents, plurals, minor typos, aliases, and qualifiers like <em>&ldquo;Mt. Everest&rdquo;</em>, <em>&ldquo;River Ganga&rdquo;</em>, or <em>&ldquo;... National Park&rdquo;</em> are handled automatically.
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 font-mono-num text-[11px]">
+                {[
+                  ["Echo · 10", "#60a5fa", "Common pick (>= 4.5%)"],
+                  ["Decoy · 20", "#f43f5e", "Crowd spike (>= 3x prior)"],
+                  ["Drifter · 35", "#34d399", "Uncommon (1.5–4.5%)"],
+                  ["Comet · 60", "#a78bfa", "Rare cut (0.45–1.5%)"],
+                  ["Nebula · 85", "#fb923c", "Deep cut (0.12–0.45%)"],
+                  ["Googol · 100", "#f5b731", "< 0.12% or 1st Discovery"],
+                ].map(([label, color, desc]) => (
+                  <div
+                    key={label}
+                    className="rounded-xl border border-[var(--border)] px-2.5 py-2"
+                  >
+                    <div className="font-bold" style={{ color }}>
+                      {label}
+                    </div>
+                    <div className="font-sans text-[10px] text-[var(--text-soft)]">
+                      {desc}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2 leading-relaxed text-[var(--text-muted)]">
+                <p>
+                  <strong className="text-[var(--text)]">Empirical Bayes Formula:</strong>{" "}
+                  <code className="font-mono-num text-[var(--accent-cyan)]">
+                    (40 · prior + crowd) / (40 + plays)
+                  </code>{" "}
+                  — blends global multi-language Wikidata sitelinks, Wikipedia pageviews, and real players transparently.
+                </p>
+                <p>
+                  <strong className="text-[var(--text)]">No Expertise Curse:</strong> Missing obscure answers check live against Wikidata while your clock pauses. Still rejected? Click <em>Challenge with Source</em> to log an appeal for retroactive points.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setRulesOpen(false)}
+                className="gold-btn mt-1 h-10 w-full rounded-xl text-xs font-bold"
+              >
+                Resume Flight
+              </button>
+            </div>
+          </div>
+        </ViewportPortal>
+      )}
     </div>
   );
 }
