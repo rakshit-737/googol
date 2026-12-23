@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Sparkles, Zap } from "lucide-react";
-import { useWarp } from "@/components/motion/CosmicCanvas";
+import { ViewportPortal, useWarp } from "@/components/motion/CosmicCanvas";
 import { RocketSvg } from "@/components/motion/RocketSvg";
 import { soundEngine } from "@/lib/audio";
 import { TIERS } from "@/lib/engine/constants";
@@ -51,6 +51,7 @@ export function RocketLaunchSequence({
     triggerConfetti,
     triggerShake,
     setAltitude,
+    boostFlight,
   } = useWarp();
 
   const meta = TIERS[result.tier];
@@ -109,6 +110,12 @@ export function RocketLaunchSequence({
     soundEngine.setMusicMode("launch");
     soundEngine.playRocketLaunch(result.tier);
     triggerSmokePlume(0.5, 0.88, isGoogol ? 34 : 20);
+    // Blast the ENTIRE website downward through deep space!
+    boostFlight(
+      isGoogol ? 34 : isStageSep ? 26 : isMach ? 20 : result.tier === "drifter" ? 13 : 7,
+      meta.color,
+      isStall ? "stall" : isDecoy ? "decoy" : isGoogol ? "googol" : "normal",
+    );
     if (!isStall) triggerShake(isGoogol ? 8 : isMach ? 5 : 3);
 
     // Animate altitude HUD smoothly
@@ -224,6 +231,7 @@ export function RocketLaunchSequence({
   const needleDeg = -90 + (1 - Math.min(100, needlePct) / 100) * 180;
 
   return (
+    <ViewportPortal>
     <div
       data-testid="rocket-launch-overlay"
       onClick={() => {
@@ -373,5 +381,6 @@ export function RocketLaunchSequence({
         </div>
       </motion.div>
     </div>
+    </ViewportPortal>
   );
 }
