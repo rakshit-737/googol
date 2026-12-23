@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { playerStats, runs } from "@/db/schema";
 import { PROBES } from "@/lib/engine/constants";
 import { getCosmicZone, scoreToDistanceExponent } from "@/lib/engine/rarity";
@@ -26,21 +26,23 @@ export async function GET() {
       });
     }
 
+    await ensureDbReady();
     const db = getDb();
-    const row = db
+    const row = await db
       .select()
       .from(playerStats)
       .where(eq(playerStats.sessionId, sessionId))
       .get();
 
-    const userRuns = db
-      .select()
-      .from(runs)
-      .where(eq(runs.sessionId, sessionId))
-      .orderBy(desc(runs.startedAt))
-      .limit(20)
-      .all()
-      .filter((r) => Boolean(r.completedAt));
+    const userRuns = (
+      await db
+        .select()
+        .from(runs)
+        .where(eq(runs.sessionId, sessionId))
+        .orderBy(desc(runs.startedAt))
+        .limit(20)
+        .all()
+    ).filter((r) => Boolean(r.completedAt));
 
     return NextResponse.json({
       stats: row
