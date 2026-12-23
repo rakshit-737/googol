@@ -70,7 +70,7 @@ export default function StatsPage() {
   return (
     <div className="flex flex-col gap-6 py-4">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+        <div className="coord-label text-[var(--accent-gold)]">
           Anonymous Session Progress
         </div>
         <h1 className="font-display mt-1 text-3xl font-bold sm:text-4xl">
@@ -82,45 +82,45 @@ export default function StatsPage() {
         </p>
       </div>
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="glass-panel rounded-2xl p-4">
-          <div className="flex items-center gap-1.5 text-xs text-[var(--text-soft)]">
-            <Flame className="h-3.5 w-3.5 text-amber-400" />
+      {/* Open-Canvas Telemetry Strip */}
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-y border-[var(--hairline)] py-6 sm:grid-cols-4 sm:divide-x sm:divide-[var(--hairline)]">
+        <div className="sm:pr-4">
+          <div className="coord-label flex items-center gap-1.5">
+            <Flame className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
             Current Streak
           </div>
-          <div className="mt-1 font-mono-num text-2xl font-bold">
+          <div className="mt-1 font-mono-num text-3xl font-bold text-[var(--text)]">
             {data.stats.currentStreak}d
           </div>
           <div className="text-[11px] text-[var(--text-soft)]">
             Best: {data.stats.maxStreak}d
           </div>
         </div>
-        <div className="glass-panel rounded-2xl p-4">
-          <div className="flex items-center gap-1.5 text-xs text-[var(--text-soft)]">
-            <Trophy className="h-3.5 w-3.5 text-cyan-400" />
+        <div className="sm:px-6">
+          <div className="coord-label flex items-center gap-1.5">
+            <Trophy className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
             Best Run
           </div>
-          <div className="mt-1 font-mono-num text-2xl font-bold text-cyan-300">
+          <div className="mt-1 font-mono-num text-3xl font-bold text-[var(--accent-cyan)]">
             {data.stats.bestRunScore}
           </div>
           <div className="text-[11px] text-[var(--text-soft)]">out of 700</div>
         </div>
-        <div className="glass-panel rounded-2xl p-4">
-          <div className="text-xs text-[var(--text-soft)]">Runs Completed</div>
-          <div className="mt-1 font-mono-num text-2xl font-bold">
+        <div className="sm:px-6">
+          <div className="coord-label">Runs Completed</div>
+          <div className="mt-1 font-mono-num text-3xl font-bold text-[var(--text)]">
             {data.stats.totalRuns}
           </div>
           <div className="text-[11px] text-[var(--text-soft)]">
             {data.stats.totalScoreAllTime.toLocaleString()} total pts
           </div>
         </div>
-        <div className="glass-panel rounded-2xl p-4">
-          <div className="flex items-center gap-1.5 text-xs text-[var(--text-soft)]">
-            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+        <div className="sm:pl-6">
+          <div className="coord-label flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
             First Discoveries
           </div>
-          <div className="mt-1 font-mono-num text-2xl font-bold text-amber-300">
+          <div className="mt-1 font-mono-num text-3xl font-bold text-[var(--accent-gold)]">
             {data.stats.totalDiscoveries}
           </div>
           <div className="text-[11px] text-[var(--text-soft)]">
@@ -221,13 +221,13 @@ export default function StatsPage() {
                     <td className="px-3 py-3 text-[var(--text-muted)]">
                       {r.cosmicZone} (10^{r.exponent})
                     </td>
-                    <td className="px-3 py-3 text-right font-mono-num font-bold text-amber-300">
+                    <td className="px-3 py-3 text-right font-mono-num font-bold text-[var(--accent-gold)]">
                       {r.totalScore}/700
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
                         href={`/results/${r.id}`}
-                        className="text-cyan-400 hover:underline"
+                        className="text-[var(--accent-cyan)] hover:underline"
                       >
                         Open
                       </Link>
