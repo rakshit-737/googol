@@ -1,27 +1,22 @@
 import { asc } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { ensureDbReady, getDb } from "@/db";
-import { answers, packs, prompts } from "@/db/schema";
+import { ensureDbReady, getDb, getLibsqlClient } from "@/db";
+import { packs, prompts } from "@/db/schema";
 
 export async function GET() {
   try {
     await ensureDbReady();
     const db = getDb();
-    const packRows = await db
-      .select()
-      .from(packs)
-      .orderBy(asc(packs.sortOrder))
-      .all();
-
-    const promptRows = await db.select().from(prompts).all();
-    const answerRows = await db
-      .select({ promptId: answers.promptId })
-      .from(answers)
-      .all();
+    const client = getLibsqlClient();
+    const [packRows, promptRows, countRes] = await Promise.all([
+      db.select().from(packs).orderBy(asc(packs.sortOrder)).all(),
+      db.select().from(prompts).all(),
+      client.execute("SELECT prompt_id, COUNT(*) AS cnt FROM answers GROUP BY prompt_id"),
+    ]);
 
     const ansByPrompt = new Map<string, number>();
-    for (const a of answerRows) {
-      ansByPrompt.set(a.promptId, (ansByPrompt.get(a.promptId) ?? 0) + 1);
+    for (const row of countRes.rows) {
+      ansByPrompt.set(String(row.prompt_id), Number(row.cnt ?? 0));
     }
 
     const result = packRows.map((pk) => {
