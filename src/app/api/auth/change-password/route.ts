@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { users } from "@/db/schema";
 import {
   evaluatePasswordStrength,
@@ -47,8 +47,9 @@ export async function POST(req: Request) {
     );
   }
 
+  await ensureDbReady();
   const db = getDb();
-  const row = db.select().from(users).where(eq(users.id, auth.user.id)).get();
+  const row = await db.select().from(users).where(eq(users.id, auth.user.id)).get();
   if (!row) {
     return NextResponse.json({ error: "Account not found." }, { status: 404 });
   }
@@ -62,14 +63,14 @@ export async function POST(req: Request) {
   }
 
   const nextHash = await hashPassword(parsed.data.newPassword);
-  db.update(users)
+  await db
+    .update(users)
     .set({ passwordHash: nextHash, updatedAt: Date.now() })
-    .where(eq(users.id, row.id))
-    .run();
+    .where(eq(users.id, row.id));
 
   // Revoke all old sessions and issue a fresh one for this device
-  revokeAllUserSessions(row.id);
-  const nextSession = createAuthSession(row.id, req.headers.get("user-agent"));
+  await revokeAllUserSessions(row.id);
+  const nextSession = await createAuthSession(row.id, req.headers.get("user-agent"));
   const res = NextResponse.json({ ok: true });
   const cookie = authCookieOptions();
   res.cookies.set(cookie.name, nextSession.rawToken, cookie);
