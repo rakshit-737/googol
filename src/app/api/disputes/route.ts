@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { disputes, prompts } from "@/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { getOrCreateSessionId, getSessionId, SESSION_COOKIE_CONFIG } from "@/lib/session";
@@ -35,8 +35,9 @@ export async function GET() {
     if (!sessionId) {
       return NextResponse.json({ disputes: [] });
     }
+    await ensureDbReady();
     const db = getDb();
-    const rows = db
+    const rows = await db
       .select()
       .from(disputes)
       .where(eq(disputes.sessionId, sessionId))
@@ -44,7 +45,7 @@ export async function GET() {
       .all();
 
     const promptMap = new Map(
-      db.select().from(prompts).all().map((p) => [p.id, p.promptText]),
+      (await db.select().from(prompts).all()).map((p) => [p.id, p.promptText]),
     );
 
     return NextResponse.json({
@@ -84,8 +85,9 @@ export async function POST(req: Request) {
       );
     }
 
+    await ensureDbReady();
     const db = getDb();
-    const prompt = db
+    const prompt = await db
       .select()
       .from(prompts)
       .where(eq(prompts.id, parsed.data.promptId))
@@ -99,20 +101,18 @@ export async function POST(req: Request) {
     const id = `dsp_${crypto.randomUUID()}`;
     const now = Date.now();
 
-    db.insert(disputes)
-      .values({
-        id,
-        submissionId: parsed.data.submissionId ?? null,
-        promptId: parsed.data.promptId,
-        sessionId,
-        userId: auth?.user.id ?? null,
-        rawInput: parsed.data.rawInput,
-        sourceUrl: parsed.data.sourceUrl,
-        note: parsed.data.note,
-        status: "pending",
-        createdAt: now,
-      })
-      .run();
+    await db.insert(disputes).values({
+      id,
+      submissionId: parsed.data.submissionId ?? null,
+      promptId: parsed.data.promptId,
+      sessionId,
+      userId: auth?.user.id ?? null,
+      rawInput: parsed.data.rawInput,
+      sourceUrl: parsed.data.sourceUrl,
+      note: parsed.data.note,
+      status: "pending",
+      createdAt: now,
+    });
 
     const res = NextResponse.json(
       {
