@@ -21,6 +21,7 @@ import {
 import { DisputeModal } from "@/components/disputes/DisputeModal";
 import { CosmicTrajectoryBar } from "@/components/game/CosmicTrajectoryBar";
 import { TimerRing } from "@/components/game/TimerRing";
+import { AltitudeRail } from "@/components/motion/AltitudeRail";
 import { useWarp } from "@/components/motion/CosmicCanvas";
 import { RocketLaunchSequence } from "@/components/motion/RocketLaunchSequence";
 import { ScoreOdometer } from "@/components/motion/ScoreOdometer";
@@ -51,7 +52,7 @@ interface CompletedStep {
 
 export function PlayArena({ runId }: { runId: string }) {
   const router = useRouter();
-  const { setAltitude } = useWarp();
+  const { setAltitude, boostFlight } = useWarp();
   const [loading, setLoading] = useState(true);
   const [rejectShake, setRejectShake] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -182,6 +183,7 @@ export function PlayArena({ runId }: { runId: string }) {
       setRejectNotice(null);
       if (!opts.isFinalTimeout && !opts.isSkip) {
         soundEngine.playIgnitionStart();
+        boostFlight(4, "#38bdf8", "stall");
       }
 
       try {
@@ -253,7 +255,7 @@ export function PlayArena({ runId }: { runId: string }) {
         setVerifying(false);
       }
     },
-    [run, activePrompt, verifying, lockedResult, launchingSeq, guess, runId, currentIndex, totalScore],
+    [run, activePrompt, verifying, lockedResult, launchingSeq, guess, runId, currentIndex, totalScore, boostFlight],
   );
 
   // Switch music pace dynamically when timer drops under 10s!
@@ -363,6 +365,7 @@ export function PlayArena({ runId }: { runId: string }) {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 pb-6">
+      <AltitudeRail totalScore={totalScore} />
       {/* Top Bar: Mode, Counter, Timer */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
