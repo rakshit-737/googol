@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { dailySchedules, prompts } from "@/db/schema";
 import { DAILY_EPOCH_UTC, RUN_PROMPT_COUNT } from "@/lib/engine/constants";
 
@@ -35,13 +35,14 @@ function hashString(input: string): number {
  * Picks 7 diverse prompts (one per distinct domain where possible)
  * deterministically for a given UTC date, avoiding recent days' prompts.
  */
-export function getOrCreateDailySchedule(dateUtc = getTodayUtc()): {
+export async function getOrCreateDailySchedule(dateUtc = getTodayUtc()): Promise<{
   dateUtc: string;
   dayNumber: number;
   promptIds: string[];
-} {
+}> {
+  await ensureDbReady();
   const db = getDb();
-  const existing = db
+  const existing = await db
     .select()
     .from(dailySchedules)
     .where(eq(dailySchedules.dateUtc, dateUtc))
@@ -55,7 +56,7 @@ export function getOrCreateDailySchedule(dateUtc = getTodayUtc()): {
     };
   }
 
-  const eligible = db
+  const eligible = await db
     .select()
     .from(prompts)
     .where(eq(prompts.isDailyEligible, true))
@@ -81,7 +82,7 @@ export function getOrCreateDailySchedule(dateUtc = getTodayUtc()): {
   }
 
   // Avoid prompts from the previous 14 scheduled days when pool permits
-  const recentRows = db.select().from(dailySchedules).all();
+  const recentRows = await db.select().from(dailySchedules).all();
   const recentIds = new Set<string>();
   recentRows
     .filter((r) => r.dateUtc < dateUtc)
@@ -126,27 +127,28 @@ export function getOrCreateDailySchedule(dateUtc = getTodayUtc()): {
   }
 
   const dayNumber = getDayNumber(dateUtc);
-  db.insert(dailySchedules)
+  await db
+    .insert(dailySchedules)
     .values({
       dateUtc,
       dayNumber,
       promptIdsJson: JSON.stringify(selected),
       createdAt: Date.now(),
     })
-    .onConflictDoNothing()
-    .run();
+    .onConflictDoNothing();
 
   return { dateUtc, dayNumber, promptIds: selected };
 }
 
-export function pickUnlimitedPromptIds(
+export async function pickUnlimitedPromptIds(
   excludePromptIds: Set<string>,
   packId?: string | null,
-): string[] {
+): Promise<string[]> {
+  await ensureDbReady();
   const db = getDb();
   const pool = packId
-    ? db.select().from(prompts).where(eq(prompts.packId, packId)).all()
-    : db.select().from(prompts).all();
+    ? await db.select().from(prompts).where(eq(prompts.packId, packId)).all()
+    : await db.select().from(prompts).all();
 
   if (pool.length === 0) return [];
 
