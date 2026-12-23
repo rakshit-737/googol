@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { and, eq, gt } from "drizzle-orm";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { authSessions, users } from "@/db/schema";
 import { generateOpaqueToken, sha256 } from "@/lib/auth/security";
 import { getSessionId as getGuestSessionId } from "@/lib/session";
@@ -32,27 +32,26 @@ export function toSafeUser(row: typeof users.$inferSelect): SafeUser {
   };
 }
 
-export function createAuthSession(
+export async function createAuthSession(
   userId: string,
   userAgent: string | null,
-): { rawToken: string; sessionId: string; expiresAt: number } {
+): Promise<{ rawToken: string; sessionId: string; expiresAt: number }> {
+  await ensureDbReady();
   const db = getDb();
   const { raw, hash } = generateOpaqueToken();
   const now = Date.now();
   const expiresAt = now + AUTH_MAX_AGE_MS;
   const sessionId = `ses_${crypto.randomUUID()}`;
 
-  db.insert(authSessions)
-    .values({
-      id: sessionId,
-      userId,
-      tokenHash: hash,
-      userAgent: userAgent ? userAgent.slice(0, 200) : null,
-      expiresAt,
-      createdAt: now,
-      lastSeenAt: now,
-    })
-    .run();
+  await db.insert(authSessions).values({
+    id: sessionId,
+    userId,
+    tokenHash: hash,
+    userAgent: userAgent ? userAgent.slice(0, 200) : null,
+    expiresAt,
+    createdAt: now,
+    lastSeenAt: now,
+  });
 
   return { rawToken: raw, sessionId, expiresAt };
 }
@@ -80,10 +79,11 @@ export async function getAuthenticatedUser(): Promise<{
   const raw = store.get(AUTH_COOKIE_NAME)?.value;
   if (!raw) return null;
 
+  await ensureDbReady();
   const db = getDb();
   const tokenHash = sha256(raw);
   const now = Date.now();
-  const session = db
+  const session = await db
     .select()
     .from(authSessions)
     .where(
@@ -96,7 +96,7 @@ export async function getAuthenticatedUser(): Promise<{
 
   if (!session) return null;
 
-  const userRow = db
+  const userRow = await db
     .select()
     .from(users)
     .where(eq(users.id, session.userId))
@@ -105,25 +105,27 @@ export async function getAuthenticatedUser(): Promise<{
 
   // Touch lastSeenAt gently if older than 5 minutes
   if (now - session.lastSeenAt > 5 * 60_000) {
-    db.update(authSessions)
+    await db
+      .update(authSessions)
       .set({ lastSeenAt: now })
-      .where(eq(authSessions.id, session.id))
-      .run();
+      .where(eq(authSessions.id, session.id));
   }
 
   return { user: toSafeUser(userRow), authSessionId: session.id };
 }
 
-export function revokeSessionByToken(rawToken: string): void {
+export async function revokeSessionByToken(rawToken: string): Promise<void> {
+  await ensureDbReady();
   const db = getDb();
-  db.delete(authSessions)
-    .where(eq(authSessions.tokenHash, sha256(rawToken)))
-    .run();
+  await db
+    .delete(authSessions)
+    .where(eq(authSessions.tokenHash, sha256(rawToken)));
 }
 
-export function revokeAllUserSessions(userId: string): void {
+export async function revokeAllUserSessions(userId: string): Promise<void> {
+  await ensureDbReady();
   const db = getDb();
-  db.delete(authSessions).where(eq(authSessions.userId, userId)).run();
+  await db.delete(authSessions).where(eq(authSessions.userId, userId));
 }
 
 /**
