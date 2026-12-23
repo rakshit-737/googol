@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { authSessions, playerStats, users } from "@/db/schema";
 import { verifySameOrigin } from "@/lib/auth/security";
 import { getAuthenticatedUser, toSafeUser } from "@/lib/auth/session";
@@ -22,13 +22,14 @@ const updateProfileSchema = z.object({
 
 export async function GET() {
   const auth = await getAuthenticatedUser();
+  await ensureDbReady();
   const db = getDb();
 
   if (!auth) {
     // Provide optional guest summary so /auth can show merge preview banner
     const guestSessionId = await getGuestSessionId();
     const guestStats = guestSessionId
-      ? db
+      ? await db
           .select()
           .from(playerStats)
           .where(eq(playerStats.sessionId, guestSessionId))
@@ -48,24 +49,25 @@ export async function GET() {
     });
   }
 
-  const sessions = db
-    .select({
-      id: authSessions.id,
-      userAgent: authSessions.userAgent,
-      createdAt: authSessions.createdAt,
-      lastSeenAt: authSessions.lastSeenAt,
-      expiresAt: authSessions.expiresAt,
-    })
-    .from(authSessions)
-    .where(eq(authSessions.userId, auth.user.id))
-    .orderBy(desc(authSessions.lastSeenAt))
-    .all()
-    .map((s) => ({
-      ...s,
-      isCurrent: s.id === auth.authSessionId,
-    }));
+  const sessions = (
+    await db
+      .select({
+        id: authSessions.id,
+        userAgent: authSessions.userAgent,
+        createdAt: authSessions.createdAt,
+        lastSeenAt: authSessions.lastSeenAt,
+        expiresAt: authSessions.expiresAt,
+      })
+      .from(authSessions)
+      .where(eq(authSessions.userId, auth.user.id))
+      .orderBy(desc(authSessions.lastSeenAt))
+      .all()
+  ).map((s) => ({
+    ...s,
+    isCurrent: s.id === auth.authSessionId,
+  }));
 
-  const statsRow = db
+  const statsRow = await db
     .select()
     .from(playerStats)
     .where(eq(playerStats.sessionId, `user:${auth.user.id}`))
@@ -98,6 +100,7 @@ export async function PATCH(req: Request) {
     );
   }
 
+  await ensureDbReady();
   const db = getDb();
   const validProbeIds = new Set(PROBES.map((p) => p.id));
   const nextAvatar =
@@ -105,7 +108,8 @@ export async function PATCH(req: Request) {
       ? parsed.data.avatarProbeId
       : auth.user.avatarProbeId;
 
-  db.update(users)
+  await db
+    .update(users)
     .set({
       displayName: parsed.data.displayName ?? auth.user.displayName,
       avatarProbeId: nextAvatar,
@@ -115,10 +119,9 @@ export async function PATCH(req: Request) {
           : auth.user.countryCode,
       updatedAt: Date.now(),
     })
-    .where(eq(users.id, auth.user.id))
-    .run();
+    .where(eq(users.id, auth.user.id));
 
-  const updated = db
+  const updated = await db
     .select()
     .from(users)
     .where(eq(users.id, auth.user.id))
