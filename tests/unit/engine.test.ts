@@ -36,6 +36,15 @@ describe("normalize & fuzzy matching", () => {
     expect(buildLookupVariants("Species")).toEqual(["species"]);
   });
 
+  it("strips unambiguous geographic qualifiers while preserving short core nouns", () => {
+    expect(buildLookupVariants("Mt. Everest")).toContain("everest");
+    expect(buildLookupVariants("River Ganga")).toContain("ganga");
+    expect(buildLookupVariants("Kaziranga National Park")).toContain("kaziranga");
+    expect(buildLookupVariants("Gobi Desert")).toContain("gobi");
+    // Short remaining names stay intact ("Red Fort" must not become "red")
+    expect(buildLookupVariants("Red Fort")).not.toContain("red");
+  });
+
   it("recovers typos via Damerau-Levenshtein while protecting short strings and numbers", () => {
     expect(damerauLevenshtein("platipus", "platypus")).toBe(1);
     expect(damerauLevenshtein("platyups", "platypus")).toBe(1); // transposition
