@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { rateLimits } from "@/db/schema";
 
 export function sha256(value: string): string {
@@ -23,23 +23,25 @@ export function getClientIp(req: Request): string {
 }
 
 /**
- * Persisted fixed-window rate limiter (SQLite locally, Turso-compatible in prod).
+ * Persisted fixed-window rate limiter (LibSQL/Turso in prod & file: SQLite locally).
  */
-export function checkRateLimit(
+export async function checkRateLimit(
   bucketKey: string,
   maxRequests: number,
   windowMs: number,
-): { allowed: boolean; retryAfterSec: number } {
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  await ensureDbReady();
   const db = getDb();
   const now = Date.now();
-  const row = db
+  const row = await db
     .select()
     .from(rateLimits)
     .where(eq(rateLimits.bucketKey, bucketKey))
     .get();
 
   if (!row || row.windowEndsAt <= now) {
-    db.insert(rateLimits)
+    await db
+      .insert(rateLimits)
       .values({
         bucketKey,
         count: 1,
@@ -51,8 +53,7 @@ export function checkRateLimit(
           count: 1,
           windowEndsAt: now + windowMs,
         },
-      })
-      .run();
+      });
     return { allowed: true, retryAfterSec: 0 };
   }
 
@@ -63,10 +64,10 @@ export function checkRateLimit(
     };
   }
 
-  db.update(rateLimits)
+  await db
+    .update(rateLimits)
     .set({ count: row.count + 1 })
-    .where(eq(rateLimits.bucketKey, bucketKey))
-    .run();
+    .where(eq(rateLimits.bucketKey, bucketKey));
   return { allowed: true, retryAfterSec: 0 };
 }
 
