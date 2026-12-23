@@ -232,17 +232,20 @@
     {
       prompt: "Name a traditional dish from any world cuisine.",
       contract: "Global scope · Articles & typos auto-handled (try “pizza”, “shakshuka”, or “egusi”)",
-      chips: ["Pizza", "Shakshuka", "Khachapuri", "Egusi", "Biryani"],
+      chips: ["Pizza", "Shakshuka", "Khachapuri", "Pesarattu", "Egusi"],
       answers: [
         { k: "pizza", label: "Pizza", qid: "Q177", tier: "echo", pts: 10, note: "Surface pick · 168 sitelinks" },
         { k: "sushi", label: "Sushi", qid: "Q46383", tier: "echo", pts: 10, note: "Surface pick · 133 sitelinks" },
         { k: "biryani", label: "Biryani", qid: "Q271555", tier: "drifter", pts: 35, note: "Solid global staple" },
+        { k: "masala dosa", label: "Masala dosa", qid: "Q1071525", tier: "drifter", pts: 35, note: "Iconic South Indian classic!" },
         { k: "shakshuka", label: "Shakshuka", qid: "Q1413283", tier: "decoy", pts: 20, note: "Decoy trap — everyone tries it!" },
         { k: "bibimbap", label: "Bibimbap", qid: "Q183328", tier: "decoy", pts: 20, note: "Decoy trap — crowd spike" },
         { k: "khachapuri", label: "Khachapuri", qid: "Q1145689", tier: "comet", pts: 60, note: "Georgian cheese bread · rare cut" },
+        { k: "pesarattu", label: "Pesarattu", qid: "Q7171342", tier: "nebula", pts: 85, note: "Andhra green-gram dosa deep cut!" },
         { k: "plov", label: "Plov", qid: "Q19184", tier: "drifter", pts: 35, note: "93 global sitelinks (anti-US fairness!)" },
         { k: "mofongo", label: "Mofongo", qid: "Q1518896", tier: "nebula", pts: 85, note: "Puerto Rican deep cut" },
         { k: "egusi", label: "Egusi", qid: "Q5348573", tier: "googol", pts: 100, note: "Verified gem · 11 sitelinks!" },
+        { k: "ragi mudde", label: "Ragi mudde", qid: "Q7282962", tier: "googol", pts: 100, note: "Karnataka deep cut · verified gem!" },
         { k: "amok trey", label: "Amok trey", qid: "Q4747506", tier: "googol", pts: 100, note: "Cambodian deep cut · 11 sitelinks!" },
       ],
     },
@@ -398,14 +401,18 @@
 
   /* ── Screenshot Gallery + Lightbox ──────────────────────────── */
   const SHOTS = {
-    home: { src: "./assets/shot-home.png", alt: "Googol Launch Hub screenshot", url: "googol.app/", cap: "Split flagship Launch Hub with Daily #, Free Unlimited, Multiplayer Rooms, interactive sample scoring card, and tier previews." },
-    play: { src: "./assets/shot-play.png", alt: "Googol Play Arena screenshot", url: "googol.app/play/run_…", cap: "Focus-mode Play Arena with Category Contract Chips, SVG countdown timer ring, orbital trajectory bar, and inline source dispute button." },
-    atlas: { src: "./assets/shot-atlas.png", alt: "Googol Atlas Explorer screenshot", url: "googol.app/atlas", cap: "The Atlas Explorer: clickable tier histogram, “Test another answer” live checker, sorting, search, and Wikidata QID links." },
-    results: { src: "./assets/shot-results.png", alt: "Googol Flight Log recap screenshot", url: "googol.app/results/run_…", cap: "Flight Log Recap with retroactive dispute credit, Unassisted badge, spoiler-free share card, and Echo/Decoy/Googol breakdowns." },
-    lobby: { src: "./assets/shot-v2-lobby.png", alt: "Googol Supernova Room lobby screenshot", url: "googol.app/rooms/QN3ECV", cap: "Supernova Room pre-launch lobby with shareable 6-char code, Collision −50% badge, live Ready pills, and floating emoji reactions." },
-    reveal: { src: "./assets/shot-v2-room-reveal.png", alt: "Googol Supernova Room reveal screenshot", url: "googol.app/rooms/QN3ECV", cap: "Synchronized Round Reveal firing real-time warp feedback beside the animated Race Leaderboard." },
-    auth: { src: "./assets/shot-v2-auth.png", alt: "Googol authentication page screenshot", url: "googol.app/auth", cap: "Email + Password account creation secured with scrypt, live strength meter, and automatic guest progress merge." },
-    leaderboard: { src: "./assets/shot-v2-leaderboard.png", alt: "Googol global leaderboard screenshot", url: "googol.app/leaderboard", cap: "Privacy-safe Daily Leaderboard with Unassisted Only filter, verified account badges, and zero exposed emails." },
+    home: { src: "./assets/shot-home.png", alt: "Googol Launch Hub screenshot", url: "googol-omega.vercel.app/", cap: "Redesigned open-canvas Launch Hub with custom orbital GoogolMark, live test-ignition rocket deck, hairline telemetry strip (10,214 / 151), and interactive orbital spectrum bar." },
+    light: { src: "./assets/shot-home-light.png", alt: "Googol Light Observatory theme screenshot", url: "googol-omega.vercel.app/ (light)", cap: "Solar Observatory light theme with high-contrast amber-to-cobalt headline, crisp solid tier pills, and bright atmospheric sky." },
+    launch: { src: "./assets/shot-launch-active.png", alt: "Googol whole-page rocket launch surge screenshot", url: "googol-omega.vercel.app/play/…", cap: "Whole-website rocket ascent mid-surge: page recoil, vertical plasma speed-lines, roaring rocket, left altitude HUD, and right rarity sweep gauge." },
+    play: { src: "./assets/shot-play.png", alt: "Googol Play Arena screenshot", url: "googol-omega.vercel.app/play/…", cap: "Focus-mode Play Arena with persistent vertical AltitudeRail, Category Contract hairline, SVG countdown ring, Rules modal button, and inline source dispute chip." },
+    rules: { src: "./assets/shot-rules-modal.png", alt: "Googol Rules and Scoring Math modal screenshot", url: "googol-omega.vercel.app/play/… (rules)", cap: "Timer-pausing Rules & Scoring Math guide detailing forgiving qualifier matching, all 6 tiers, Empirical Bayes math, and source disputes." },
+    packs: { src: "./assets/shot-packs.png", alt: "Googol 17 Free Packs explorer screenshot", url: "googol-omega.vercel.app/packs", cap: "All 17 free packs (151 prompts · 10,215 answers) with Global/Regional filter tabs, search, sample prompts, and the Featured India Mega-Pack." },
+    atlas: { src: "./assets/shot-atlas.png", alt: "Googol Atlas Explorer screenshot", url: "googol-omega.vercel.app/atlas", cap: "The Atlas Explorer: clickable tier histogram, “Test another answer” live checker, sorting, search, and Wikidata QID links." },
+    results: { src: "./assets/shot-results.png", alt: "Googol Flight Log recap screenshot", url: "googol-omega.vercel.app/results/…", cap: "Flight Log Recap with viewport-locked AltitudeRail, Replay Launch Flight, spoiler-free share card, and Indian deep gems (Morsing, Deodar, Mahua)." },
+    lobby: { src: "./assets/shot-v2-lobby.png", alt: "Googol Supernova Room lobby screenshot", url: "googol-omega.vercel.app/rooms/QN3ECV", cap: "Supernova Room pre-launch lobby with shareable 6-char code, Collision −50% badge, live Ready pills, and floating emoji reactions." },
+    reveal: { src: "./assets/shot-v2-room-reveal.png", alt: "Googol Supernova Room reveal screenshot", url: "googol-omega.vercel.app/rooms/QN3ECV", cap: "Synchronized Round Reveal firing real-time warp feedback beside the dual-rocket Race Leaderboard." },
+    auth: { src: "./assets/shot-v2-auth.png", alt: "Googol authentication page screenshot", url: "googol-omega.vercel.app/auth", cap: "Email + Password account creation secured with scrypt, live strength meter, and automatic guest progress merge." },
+    leaderboard: { src: "./assets/shot-v2-leaderboard.png", alt: "Googol global leaderboard screenshot", url: "googol-omega.vercel.app/leaderboard", cap: "Privacy-safe Daily Leaderboard with instrument-surface table, Unassisted Only filter, verified badges, and zero exposed emails." },
   };
 
   const shotImg = document.getElementById("shot-img");
