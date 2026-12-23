@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import {
   answers,
   playerStats,
@@ -26,9 +26,10 @@ export async function GET(
   try {
     const { runId } = await context.params;
     const sessionId = await getSessionId();
+    await ensureDbReady();
     const db = getDb();
 
-    const runRow = db.select().from(runs).where(eq(runs.id, runId)).get();
+    const runRow = await db.select().from(runs).where(eq(runs.id, runId)).get();
     if (!runRow) {
       return NextResponse.json({ error: "Run not found." }, { status: 404 });
     }
@@ -43,32 +44,33 @@ export async function GET(
     }
 
     const promptIds = JSON.parse(runRow.promptIdsJson) as string[];
-    const promptRows = db
+    const promptRows = await db
       .select()
       .from(prompts)
       .where(inArray(prompts.id, promptIds))
       .all();
     const promptMap = new Map(promptRows.map((p) => [p.id, p]));
 
-    const allSubs = db
+    const allSubs = await db
       .select()
       .from(submissions)
       .where(eq(submissions.runId, runId))
       .all();
 
-    const stats = db
+    const stats = await db
       .select()
       .from(playerStats)
       .where(eq(playerStats.sessionId, sessionId))
       .get();
 
     // Compute percentile vs completed runs of the same mode (or daily date)
-    const peerRuns = db
-      .select({ totalScore: runs.totalScore, completedAt: runs.completedAt })
-      .from(runs)
-      .where(eq(runs.mode, runRow.mode))
-      .all()
-      .filter((r) => Boolean(r.completedAt));
+    const peerRuns = (
+      await db
+        .select({ totalScore: runs.totalScore, completedAt: runs.completedAt })
+        .from(runs)
+        .where(eq(runs.mode, runRow.mode))
+        .all()
+    ).filter((r) => Boolean(r.completedAt));
 
     const lowerOrEqual = peerRuns.filter(
       (r) => r.totalScore <= runRow.totalScore,
@@ -78,7 +80,9 @@ export async function GET(
         ? Math.round((lowerOrEqual / peerRuns.length) * 100)
         : null;
 
-    const breakdown = promptIds.map((pid, idx) => {
+    const breakdown = [];
+    for (let idx = 0; idx < promptIds.length; idx++) {
+      const pid = promptIds[idx];
       const prompt = promptMap.get(pid);
       const slotSubs = allSubs.filter((s) => s.promptIndex === idx);
       const finalSub = slotSubs.find(
@@ -92,7 +96,7 @@ export async function GET(
           reason: s.matchReason,
         }));
 
-      const promptAnswers = db
+      const promptAnswers = await db
         .select()
         .from(answers)
         .where(eq(answers.promptId, pid))
@@ -141,7 +145,7 @@ export async function GET(
         : undefined;
       const tier = (finalSub?.tier ?? "stall") as TierId;
 
-      return {
+      breakdown.push({
         promptIndex: idx,
         promptId: pid,
         promptText: prompt?.promptText ?? "Unknown prompt",
@@ -172,8 +176,8 @@ export async function GET(
           decoys,
           gems,
         },
-      };
-    });
+      });
+    }
 
     const tiers = breakdown.map(
       (b) => (b.submission?.tier ?? "stall") as TierId,
