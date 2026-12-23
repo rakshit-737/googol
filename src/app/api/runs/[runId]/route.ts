@@ -1,7 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { ensureDbReady, getDb } from "@/db";
-import { answers, prompts, runs, submissions } from "@/db/schema";
+import { ensureDbReady, getDb, getLibsqlClient } from "@/db";
+import { prompts, runs, submissions } from "@/db/schema";
 import { getDayNumber } from "@/lib/engine/scheduler";
 import { getSessionId } from "@/lib/session";
 import { serializePrompt } from "@/lib/serialize";
@@ -32,16 +32,17 @@ export async function GET(
       .all();
     const promptMap = new Map(promptRows.map((p) => [p.id, p]));
 
+    const client = getLibsqlClient();
+    const placeholders = promptIds.map(() => "?").join(", ");
+    const countRes = promptIds.length
+      ? await client.execute({
+          sql: `SELECT prompt_id, COUNT(*) AS cnt FROM answers WHERE prompt_id IN (${placeholders}) GROUP BY prompt_id`,
+          args: promptIds,
+        })
+      : { rows: [] };
     const ansCounts = new Map<string, number>();
-    for (const pid of promptIds) {
-      const count = (
-        await db
-          .select({ id: answers.id })
-          .from(answers)
-          .where(eq(answers.promptId, pid))
-          .all()
-      ).length;
-      ansCounts.set(pid, count);
+    for (const r of countRes.rows) {
+      ansCounts.set(String(r.prompt_id), Number(r.cnt ?? 0));
     }
 
     const finalizedSubs = (
