@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { answerAliases, answers } from "@/db/schema";
 import { getJudgeAdapter } from "@/lib/engine/judge-adapter";
 import {
@@ -80,12 +80,13 @@ export async function validateGuess(
     };
   }
 
+  await ensureDbReady();
   const db = getDb();
   const variants = buildLookupVariants(trimmed);
   const primaryNorm = normalizeInput(trimmed);
 
   // Load prompt's local index (fast for SQLite sizes up to a few thousand rows per prompt)
-  const promptAnswers = db
+  const promptAnswers = await db
     .select()
     .from(answers)
     .where(eq(answers.promptId, prompt.id))
@@ -122,7 +123,7 @@ export async function validateGuess(
   }
 
   // --- TIER 1B: Exact alias table lookup ---
-  const aliasRows = db
+  const aliasRows = await db
     .select()
     .from(answerAliases)
     .where(eq(answerAliases.promptId, prompt.id))
@@ -230,16 +231,17 @@ export async function validateGuess(
   const live = await verifyEntityWithWikidata(trimmed, wdConfig);
   if (live.matched && live.entity) {
     const normKey = normalizeInput(live.entity.label);
-    const existing = db
-      .select()
-      .from(answers)
-      .where(eq(answers.promptId, prompt.id))
-      .all()
-      .find(
-        (a) =>
-          a.normalizedKey === normKey ||
-          (live.entity!.id && a.wikidataId === live.entity!.id),
-      );
+    const existing = (
+      await db
+        .select()
+        .from(answers)
+        .where(eq(answers.promptId, prompt.id))
+        .all()
+    ).find(
+      (a) =>
+        a.normalizedKey === normKey ||
+        (live.entity!.id && a.wikidataId === live.entity!.id),
+    );
 
     if (existing) {
       return {
@@ -271,7 +273,8 @@ export async function validateGuess(
       new Set([trimmed, ...live.entity.aliases]),
     ).slice(0, 12);
 
-    db.insert(answers)
+    await db
+      .insert(answers)
       .values({
         id: newId,
         promptId: prompt.id,
@@ -288,20 +291,17 @@ export async function validateGuess(
         isDecoyOverride: false,
         createdAt: Date.now(),
       })
-      .onConflictDoNothing()
-      .run();
+      .onConflictDoNothing();
 
     // Persist aliases so future guesses hit Tier 1 in <5ms
     for (const al of aliases) {
       const alNorm = normalizeInput(al);
       if (alNorm && alNorm !== normKey) {
-        db.insert(answerAliases)
-          .values({
-            promptId: prompt.id,
-            answerId: newId,
-            normalizedAlias: alNorm,
-          })
-          .run();
+        await db.insert(answerAliases).values({
+          promptId: prompt.id,
+          answerId: newId,
+          normalizedAlias: alNorm,
+        });
       }
     }
 
