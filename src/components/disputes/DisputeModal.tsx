@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, ExternalLink, Flag, X } from "lucide-react";
+import { ViewportPortal } from "@/components/motion/CosmicCanvas";
 
 interface DisputeModalProps {
   open: boolean;
@@ -70,6 +71,7 @@ export function DisputeModal({
   }
 
   return (
+    <ViewportPortal>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
@@ -203,5 +205,6 @@ export function DisputeModal({
         )}
       </div>
     </div>
+    </ViewportPortal>
   );
 }
