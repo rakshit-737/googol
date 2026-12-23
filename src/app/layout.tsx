@@ -57,13 +57,13 @@ export default function RootLayout({
               <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pb-12 pt-4 sm:px-6 sm:pt-6">
                 {children}
               </main>
-              <footer className="mx-auto w-full max-w-5xl px-4 py-6 text-center text-xs text-[var(--text-soft)]">
-                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-                  <span>GOOGOL (10¹⁰⁰)</span>
-                  <span>·</span>
+              <footer className="mx-auto w-full max-w-5xl border-t border-[var(--hairline)] px-4 py-7 text-center font-mono-num text-[11px] tracking-wide text-[var(--text-soft)]">
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+                  <span className="font-semibold text-[var(--text-muted)]">GOOGOL (10¹⁰⁰)</span>
+                  <span className="opacity-40">·</span>
                   <span>Zero ads · Free Unlimited</span>
-                  <span>·</span>
-                  <span>Grounded in Wikidata & Wikimedia Pageviews</span>
+                  <span className="opacity-40">·</span>
+                  <span>Grounded in Wikidata &amp; Wikimedia Pageviews</span>
                 </div>
               </footer>
             </div>
