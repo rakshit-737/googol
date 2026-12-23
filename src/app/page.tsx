@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { answers, packs, playerStats, prompts, runs } from "@/db/schema";
 import { getDayNumber, getTodayUtc } from "@/lib/engine/scheduler";
 import { getSessionId } from "@/lib/session";
@@ -21,14 +21,15 @@ export default async function HomePage() {
   let todayDailyRunId: string | null = null;
 
   try {
+    await ensureDbReady();
     const db = getDb();
-    promptCount = db.select({ id: prompts.id }).from(prompts).all().length;
-    answerCount = db.select({ id: answers.id }).from(answers).all().length;
-    packCount = db.select({ id: packs.id }).from(packs).all().length;
+    promptCount = (await db.select({ id: prompts.id }).from(prompts).all()).length;
+    answerCount = (await db.select({ id: answers.id }).from(answers).all()).length;
+    packCount = (await db.select({ id: packs.id }).from(packs).all()).length;
 
     const sessionId = await getSessionId();
     if (sessionId) {
-      const stats = db
+      const stats = await db
         .select()
         .from(playerStats)
         .where(eq(playerStats.sessionId, sessionId))
@@ -38,7 +39,7 @@ export default async function HomePage() {
         bestRunScore = stats.bestRunScore;
         totalDiscoveries = stats.totalDiscoveries;
       }
-      const dailyRun = db
+      const dailyRun = await db
         .select()
         .from(runs)
         .where(
