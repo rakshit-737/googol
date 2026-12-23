@@ -156,7 +156,7 @@ export function LaunchHub({
       {/* Split Flagship Hero */}
       <section className="grid items-center gap-8 lg:grid-cols-[1.2fr_0.8fr]">
         <div className="flex flex-col items-start">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1 text-xs font-medium text-[var(--text-muted)]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-1 text-xs font-medium text-[var(--text-muted)]">
             <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
             <span className="font-semibold text-[var(--text)]">
               Daily #{dayNumber}
@@ -167,7 +167,7 @@ export function LaunchHub({
 
           <h1 className="font-display mt-5 text-4xl font-bold leading-[1.04] sm:text-6xl">
             Go deeper than{" "}
-            <span className="bg-gradient-to-r from-amber-200 via-amber-400 to-sky-400 bg-clip-text text-transparent">
+            <span className="hero-gradient-text">
               the crowd.
             </span>
           </h1>
@@ -218,11 +218,11 @@ export function LaunchHub({
           </div>
 
           {/* Secondary Modes */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[var(--text-muted)]">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-[var(--text-muted)]">
             <Link
               href="/multiplayer"
               onClick={() => soundEngine.playClick()}
-              className="inline-flex items-center gap-1.5 text-amber-300 transition hover:text-amber-200"
+              className="inline-flex items-center gap-1.5 text-[var(--accent-gold)] transition hover:opacity-80"
             >
               <Users className="h-3.5 w-3.5" />
               Play Multiplayer Rooms →
@@ -326,8 +326,8 @@ export function LaunchHub({
               </motion.div>
             </div>
             <div className="min-w-0 flex-1 text-left">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-amber-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[var(--accent-gold)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-gold)] animate-pulse" />
                 Pad Ready · T-0
               </div>
               <div className="mt-0.5 text-xs text-[var(--text-muted)]">
@@ -339,7 +339,7 @@ export function LaunchHub({
           <div className="relative z-10">
             <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-[var(--text-soft)]">
               <span>Try How Scoring Works</span>
-              <span className="font-mono-num text-amber-300">Global Table</span>
+              <span className="font-mono-num text-[var(--accent-gold)]">Global Table</span>
             </div>
             <h2 className="font-display mt-2 text-lg font-bold">
               Name a traditional dish from any world cuisine.
@@ -395,10 +395,9 @@ export function LaunchHub({
                       </div>
                     </div>
                     <span
-                      className="font-mono-num rounded-full px-2.5 py-0.5 text-xs font-bold"
+                      className="font-mono-num rounded-full border border-black/10 px-2.5 py-0.5 text-xs font-extrabold text-slate-950"
                       style={{
-                        color: pick.color,
-                        backgroundColor: `${pick.color}20`,
+                        backgroundColor: pick.color,
                       }}
                     >
                       +{pick.pts}
@@ -417,9 +416,12 @@ export function LaunchHub({
             >
               <div>
                 <div
-                  className="text-[10px] font-extrabold uppercase tracking-wider"
-                  style={{ color: activeSample.color }}
+                  className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--text)]"
                 >
+                  <span
+                    className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
+                    style={{ backgroundColor: activeSample.color }}
+                  />
                   {activeSample.tier}
                 </div>
                 <div className="mt-0.5 text-xs text-[var(--text)]/90">
@@ -451,7 +453,7 @@ export function LaunchHub({
           <div className="text-[10px] font-semibold uppercase tracking-widest text-[var(--text-soft)]">
             Best Run
           </div>
-          <div className="mt-1 font-mono-num text-2xl font-bold text-amber-300">
+          <div className="mt-1 font-mono-num text-2xl font-bold text-[var(--accent-gold)]">
             {bestRunScore}
             <span className="text-xs font-normal text-[var(--text-soft)]">
               /700
@@ -462,7 +464,7 @@ export function LaunchHub({
           <div className="text-[10px] font-semibold uppercase tracking-widest text-[var(--text-soft)]">
             Discoveries
           </div>
-          <div className="mt-1 font-mono-num text-2xl font-bold text-sky-400">
+          <div className="mt-1 font-mono-num text-2xl font-bold text-[var(--accent-cyan)]">
             {totalDiscoveries}
           </div>
         </div>
@@ -509,7 +511,7 @@ export function LaunchHub({
             Global, Free &amp; Live
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
-            Multi-language sitelinks curb US bias, Unlimited and 6 packs are
+            Multi-language sitelinks curb US bias, Unlimited and {packCount} packs are
             free forever, and Supernova Rooms let friends collide live.
           </p>
         </SpotlightCard>
@@ -534,7 +536,7 @@ export function LaunchHub({
             Inspect exact formula →
           </Link>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-6">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-6">
           {TIER_STRIP.map((t) => (
             <button
               key={t.label}
@@ -556,7 +558,7 @@ export function LaunchHub({
                 }
                 soundEngine.playTierReveal(t.tier);
               }}
-              className="group rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-3 text-left transition hover:-translate-y-0.5 hover:bg-white/[0.06] active:scale-95"
+              className="group rounded-xl border border-[var(--border)] bg-[var(--bg-input)]/45 px-3 py-3 text-left transition hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-[var(--bg-input)]/80 active:scale-95"
             >
               <div
                 className="font-mono-num text-sm font-bold"
