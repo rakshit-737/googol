@@ -41,7 +41,7 @@ const NAV_ITEMS = [
 export function TopNav() {
   const pathname = usePathname();
   const { theme, toggle } = useTheme();
-  const { triggerWarp, triggerSonicBoom, triggerConfetti, triggerShake } = useWarp();
+  const { triggerWarp, triggerSonicBoom, triggerConfetti, triggerShake, boostFlight } = useWarp();
   const [sfxOn, setSfxOn] = useState(false);
   const [musicOn, setMusicOn] = useState(false);
   const [fx, setFx] = useState<FxSettings>({
@@ -299,6 +299,7 @@ export function TopNav() {
                     }
                     soundEngine.playRocketLaunch("googol");
                     soundEngine.playTierReveal("googol");
+                    boostFlight(34, "#f5b731", "googol");
                     triggerWarp(10, "#f5b731");
                     triggerSonicBoom("#f5b731");
                     triggerConfetti(54);
