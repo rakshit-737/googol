@@ -147,11 +147,11 @@ export default function AccountPage() {
                 {data.user.displayName}
               </h1>
               {data.user.emailVerified ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-emerald)]">
                   <ShieldCheck className="h-3 w-3" /> Verified
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-gold)]">
                   <ShieldAlert className="h-3 w-3" /> Unverified
                 </span>
               )}
@@ -178,7 +178,7 @@ export default function AccountPage() {
       </div>
 
       {/* Profile Editor */}
-      <form onSubmit={saveProfile} className="glass-panel rounded-2xl p-6">
+      <form onSubmit={saveProfile} className="instrument-surface rounded-3xl p-6">
         <h2 className="font-display text-lg font-bold">Profile &amp; Probe Badge</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-xs font-medium">
@@ -244,7 +244,7 @@ export default function AccountPage() {
           </span>
           <button
             type="submit"
-            className="rounded-xl bg-amber-500 px-5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
+            className="gold-btn rounded-xl px-5 py-2 text-xs font-bold"
           >
             Save Profile
           </button>
