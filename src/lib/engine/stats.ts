@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { playerStats } from "@/db/schema";
 import { TIERS } from "@/lib/engine/constants";
 import { getCosmicZone, scoreToDistanceExponent } from "@/lib/engine/rarity";
@@ -38,17 +38,18 @@ export function evaluateProbeUnlocks(params: {
   return Array.from(set);
 }
 
-export function updatePlayerStatsOnRunComplete(params: {
+export async function updatePlayerStatsOnRunComplete(params: {
   sessionId: string;
   mode: string;
   dateUtc: string | null;
   totalScore: number;
   discoveriesCount: number;
   hitGoogol: boolean;
-}): string[] {
+}): Promise<string[]> {
+  await ensureDbReady();
   const db = getDb();
   const now = Date.now();
-  const existing = db
+  const existing = await db
     .select()
     .from(playerStats)
     .where(eq(playerStats.sessionId, params.sessionId))
@@ -94,7 +95,8 @@ export function updatePlayerStatsOnRunComplete(params: {
   const newlyUnlocked = unlocked.filter((p) => !prevProbes.includes(p));
 
   if (existing) {
-    db.update(playerStats)
+    await db
+      .update(playerStats)
       .set({
         currentStreak,
         maxStreak,
@@ -106,23 +108,20 @@ export function updatePlayerStatsOnRunComplete(params: {
         unlockedProbesJson: JSON.stringify(unlocked),
         updatedAt: now,
       })
-      .where(eq(playerStats.sessionId, params.sessionId))
-      .run();
+      .where(eq(playerStats.sessionId, params.sessionId));
   } else {
-    db.insert(playerStats)
-      .values({
-        sessionId: params.sessionId,
-        currentStreak,
-        maxStreak,
-        lastDailyDate,
-        totalRuns,
-        totalScoreAllTime,
-        totalDiscoveries,
-        bestRunScore,
-        unlockedProbesJson: JSON.stringify(unlocked),
-        updatedAt: now,
-      })
-      .run();
+    await db.insert(playerStats).values({
+      sessionId: params.sessionId,
+      currentStreak,
+      maxStreak,
+      lastDailyDate,
+      totalRuns,
+      totalScoreAllTime,
+      totalDiscoveries,
+      bestRunScore,
+      unlockedProbesJson: JSON.stringify(unlocked),
+      updatedAt: now,
+    });
   }
 
   return newlyUnlocked;
