@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { answers, prompts, runs, submissions } from "@/db/schema";
 import { getDayNumber } from "@/lib/engine/scheduler";
 import { getSessionId } from "@/lib/session";
@@ -13,9 +13,10 @@ export async function GET(
   try {
     const { runId } = await context.params;
     const sessionId = await getSessionId();
+    await ensureDbReady();
     const db = getDb();
 
-    const runRow = db.select().from(runs).where(eq(runs.id, runId)).get();
+    const runRow = await db.select().from(runs).where(eq(runs.id, runId)).get();
     if (!runRow) {
       return NextResponse.json({ error: "Run not found." }, { status: 404 });
     }
@@ -24,7 +25,7 @@ export async function GET(
     }
 
     const promptIds = JSON.parse(runRow.promptIdsJson) as string[];
-    const promptRows = db
+    const promptRows = await db
       .select()
       .from(prompts)
       .where(inArray(prompts.id, promptIds))
@@ -33,20 +34,23 @@ export async function GET(
 
     const ansCounts = new Map<string, number>();
     for (const pid of promptIds) {
-      const count = db
-        .select({ id: answers.id })
-        .from(answers)
-        .where(eq(answers.promptId, pid))
-        .all().length;
+      const count = (
+        await db
+          .select({ id: answers.id })
+          .from(answers)
+          .where(eq(answers.promptId, pid))
+          .all()
+      ).length;
       ansCounts.set(pid, count);
     }
 
-    const finalizedSubs = db
-      .select()
-      .from(submissions)
-      .where(eq(submissions.runId, runRow.id))
-      .all()
-      .filter((s) => s.status === "accepted" || s.status === "timeout");
+    const finalizedSubs = (
+      await db
+        .select()
+        .from(submissions)
+        .where(eq(submissions.runId, runRow.id))
+        .all()
+    ).filter((s) => s.status === "accepted" || s.status === "timeout");
 
     return NextResponse.json({
       run: {
