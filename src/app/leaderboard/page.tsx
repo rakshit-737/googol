@@ -51,7 +51,7 @@ export default function LeaderboardPage() {
     <div className="flex flex-col gap-6 py-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400">
+          <div className="inline-flex items-center gap-1.5 coord-label text-[var(--accent-gold)]">
             <Trophy className="h-3.5 w-3.5" />
             Global Standings · Emails Never Exposed
           </div>
@@ -98,7 +98,7 @@ export default function LeaderboardPage() {
         ))}
       </div>
 
-      <div className="glass-panel overflow-hidden rounded-2xl">
+      <div className="instrument-surface overflow-x-auto rounded-2xl">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-[var(--border)] bg-[var(--bg-input)] text-[10px] uppercase tracking-wider text-[var(--text-soft)]">
             <tr>
@@ -149,18 +149,18 @@ export default function LeaderboardPage() {
                       )}
                       {r.verified && (
                         <span title="Verified email account">
-                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                          <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-emerald)]" />
                         </span>
                       )}
                       {r.unassisted && board === "daily" && (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-cyan-400" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
                       )}
                     </div>
                   </td>
                   <td className="hidden px-3 py-3 text-[var(--text-muted)] sm:table-cell">
                     {r.secondary}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono-num font-bold text-amber-300">
+                  <td className="px-4 py-3 text-right font-mono-num font-bold text-[var(--accent-gold)]">
                     {r.valueLabel}
                   </td>
                 </tr>
