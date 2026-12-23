@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { users } from "@/db/schema";
 import { verifyPassword } from "@/lib/auth/password";
 import { verifySameOrigin } from "@/lib/auth/security";
@@ -24,8 +24,9 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "Confirm your password." }, { status: 400 });
   }
 
+  await ensureDbReady();
   const db = getDb();
-  const row = db.select().from(users).where(eq(users.id, auth.user.id)).get();
+  const row = await db.select().from(users).where(eq(users.id, auth.user.id)).get();
   if (!row) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
@@ -38,7 +39,7 @@ export async function DELETE(req: Request) {
     );
   }
 
-  db.delete(users).where(eq(users.id, row.id)).run();
+  await db.delete(users).where(eq(users.id, row.id));
   const res = NextResponse.json({ ok: true });
   res.cookies.set(AUTH_COOKIE_NAME, "", {
     httpOnly: true,
