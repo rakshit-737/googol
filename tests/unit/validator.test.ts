@@ -2,84 +2,83 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getDb, getSqlite } from "@/db";
+import { getDb, getLibsqlClient } from "@/db";
 import { answerAliases, answers, packs, prompts } from "@/db/schema";
 import { normalizeInput } from "@/lib/engine/normalize";
 import { validateGuess } from "@/lib/engine/validator";
 
 let tempDbPath = "";
 
-beforeAll(() => {
+beforeAll(async () => {
   tempDbPath = path.join(os.tmpdir(), `googol-test-${Date.now()}.db`);
   process.env.DATABASE_URL = `file:${tempDbPath}`;
   process.env.ENABLE_LIVE_WIKIDATA = "false";
 
-  const sqlite = getSqlite();
-  sqlite.exec(`
-    CREATE TABLE packs (
+  const client = getLibsqlClient();
+  const ddl = [
+    `CREATE TABLE packs (
       id TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
       description TEXT NOT NULL, icon TEXT NOT NULL, scope TEXT NOT NULL,
       region_code TEXT, is_daily_eligible INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0
-    );
-    CREATE TABLE prompts (
+    )`,
+    `CREATE TABLE prompts (
       id TEXT PRIMARY KEY, pack_id TEXT NOT NULL, slug TEXT NOT NULL UNIQUE,
       prompt_text TEXT NOT NULL, category_domain TEXT NOT NULL, category_type TEXT NOT NULL,
       contract_json TEXT NOT NULL, wikidata_config_json TEXT NOT NULL,
       total_plays INTEGER NOT NULL DEFAULT 0, alpha_weight REAL NOT NULL DEFAULT 40,
       is_daily_eligible INTEGER NOT NULL DEFAULT 1
-    );
-    CREATE TABLE answers (
+    )`,
+    `CREATE TABLE answers (
       id TEXT PRIMARY KEY, prompt_id TEXT NOT NULL, wikidata_id TEXT,
       canonical_label TEXT NOT NULL, normalized_key TEXT NOT NULL,
       aliases_json TEXT NOT NULL DEFAULT '[]', baseline_pageviews INTEGER NOT NULL DEFAULT 0,
       baseline_sitelinks INTEGER NOT NULL DEFAULT 0, prior_freq REAL NOT NULL DEFAULT 0.001,
       crowd_count INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'seed',
       explanation TEXT, is_decoy_override INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
-    );
-    CREATE TABLE answer_aliases (
+    )`,
+    `CREATE TABLE answer_aliases (
       id INTEGER PRIMARY KEY AUTOINCREMENT, prompt_id TEXT NOT NULL,
       answer_id TEXT NOT NULL, normalized_alias TEXT NOT NULL
-    );
-  `);
+    )`,
+  ];
+  for (const sql of ddl) {
+    await client.execute(sql);
+  }
 
   const db = getDb();
-  db.insert(packs)
-    .values({
-      id: "pack-t",
-      slug: "test-pack",
-      title: "Test Pack",
-      description: "Test",
-      icon: "globe",
-      scope: "global",
-      isDailyEligible: true,
-      sortOrder: 1,
-    })
-    .run();
+  await db.insert(packs).values({
+    id: "pack-t",
+    slug: "test-pack",
+    title: "Test Pack",
+    description: "Test",
+    icon: "globe",
+    scope: "global",
+    isDailyEligible: true,
+    sortOrder: 1,
+  });
 
-  db.insert(prompts)
-    .values({
-      id: "p-test",
-      packId: "pack-t",
-      slug: "test-mammals",
-      promptText: "Name a wild mammal",
-      categoryDomain: "Nature",
-      categoryType: "taxon",
-      contractJson: JSON.stringify({
-        accepts: "Wild mammals",
-        granularity: "Species or group",
-        scope: "Global",
-        exclusions: "No birds",
-        examples: ["Lion"],
-      }),
-      wikidataConfigJson: JSON.stringify({
-        allowedClasses: ["Q7377"],
-        constraintHint: "Must be a mammal.",
-      }),
-      totalPlays: 50,
-      alphaWeight: 40,
-      isDailyEligible: true,
-    })
-    .run();
+  await db.insert(prompts).values({
+    id: "p-test",
+    packId: "pack-t",
+    slug: "test-mammals",
+    promptText: "Name a wild mammal",
+    categoryDomain: "Nature",
+    categoryType: "taxon",
+    contractJson: JSON.stringify({
+      accepts: "Wild mammals",
+      granularity: "Species or group",
+      scope: "Global",
+      exclusions: "No birds",
+      examples: ["Lion"],
+    }),
+    wikidataConfigJson: JSON.stringify({
+      allowedClasses: ["Q7377"],
+      constraintHint: "Must be a mammal.",
+    }),
+    totalPlays: 50,
+    alphaWeight: 40,
+    isDailyEligible: true,
+  });
 
   const items = [
     {
@@ -106,39 +105,35 @@ beforeAll(() => {
   ];
 
   for (const item of items) {
-    db.insert(answers)
-      .values({
-        id: item.id,
-        promptId: "p-test",
-        wikidataId: "Q1",
-        canonicalLabel: item.label,
-        normalizedKey: normalizeInput(item.label),
-        aliasesJson: JSON.stringify(item.aliases),
-        baselinePageviews: 1000,
-        baselineSitelinks: 10,
-        priorFreq: item.prior,
-        crowdCount: 0,
-        source: "seed",
-        isDecoyOverride: item.decoy,
-        createdAt: Date.now(),
-      })
-      .run();
+    await db.insert(answers).values({
+      id: item.id,
+      promptId: "p-test",
+      wikidataId: "Q1",
+      canonicalLabel: item.label,
+      normalizedKey: normalizeInput(item.label),
+      aliasesJson: JSON.stringify(item.aliases),
+      baselinePageviews: 1000,
+      baselineSitelinks: 10,
+      priorFreq: item.prior,
+      crowdCount: 0,
+      source: "seed",
+      isDecoyOverride: item.decoy,
+      createdAt: Date.now(),
+    });
 
     for (const al of item.aliases) {
-      db.insert(answerAliases)
-        .values({
-          promptId: "p-test",
-          answerId: item.id,
-          normalizedAlias: normalizeInput(al),
-        })
-        .run();
+      await db.insert(answerAliases).values({
+        promptId: "p-test",
+        answerId: item.id,
+        normalizedAlias: normalizeInput(al),
+      });
     }
   }
 });
 
 afterAll(() => {
   try {
-    getSqlite().close();
+    getLibsqlClient().close();
     if (tempDbPath && fs.existsSync(tempDbPath)) fs.unlinkSync(tempDbPath);
   } catch {
     // ignore cleanup error
