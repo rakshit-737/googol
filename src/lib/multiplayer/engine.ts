@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
-import { getDb, getSqlite } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import {
   answers,
   prompts,
@@ -79,25 +79,28 @@ export function applyCollisionRule(
  * Resolves a round: detects matching answers (Collision Mode!), computes final
  * scores, updates player ranks & transitions room -> `revealing`.
  */
-export function finalizeRoomRound(roomRow: typeof rooms.$inferSelect): void {
+export async function finalizeRoomRound(
+  roomRow: typeof rooms.$inferSelect,
+): Promise<void> {
+  await ensureDbReady();
   const db = getDb();
-  const sqlite = getSqlite();
   const now = Date.now();
   const roundIdx = roomRow.currentRound;
   const settings = JSON.parse(roomRow.settingsJson) as RoomSettings;
   const promptIds = JSON.parse(roomRow.promptIdsJson) as string[];
   const promptId = promptIds[roundIdx];
 
-  const activePlayers = db
-    .select()
-    .from(roomPlayers)
-    .where(eq(roomPlayers.roomId, roomRow.id))
-    .all()
-    .filter((p) => !p.isSpectator);
+  const activePlayers = (
+    await db
+      .select()
+      .from(roomPlayers)
+      .where(eq(roomPlayers.roomId, roomRow.id))
+      .all()
+  ).filter((p) => !p.isSpectator);
 
-  const tx = sqlite.transaction(() => {
+  await db.transaction(async (tx) => {
     // Re-check status inside transaction for idempotency across concurrent submits
-    const freshRoom = db
+    const freshRoom = await tx
       .select()
       .from(rooms)
       .where(eq(rooms.id, roomRow.id))
@@ -106,7 +109,7 @@ export function finalizeRoomRound(roomRow: typeof rooms.$inferSelect): void {
       return;
     }
 
-    const roundSubs = db
+    const roundSubs = await tx
       .select()
       .from(roomSubmissions)
       .where(
@@ -149,17 +152,17 @@ export function finalizeRoomRound(roomRow: typeof rooms.$inferSelect): void {
           matchReason: "Time expired before locking an answer.",
           submittedAt: now,
         };
-        db.insert(roomSubmissions).values(timeoutRow).run();
+        await tx.insert(roomSubmissions).values(timeoutRow);
         finalizedByPlayer.set(player.identityKey, timeoutRow);
-        db.update(roomPlayers)
+        await tx
+          .update(roomPlayers)
           .set({ statusLabel: "timeout" })
           .where(
             and(
               eq(roomPlayers.roomId, roomRow.id),
               eq(roomPlayers.identityKey, player.identityKey),
             ),
-          )
-          .run();
+          );
       }
     }
 
@@ -192,18 +195,19 @@ export function finalizeRoomRound(roomRow: typeof rooms.$inferSelect): void {
         settings.collisionMode,
       );
 
-      db.update(roomSubmissions)
+      await tx
+        .update(roomSubmissions)
         .set({
           isCollision,
           finalPoints: adjusted.finalPoints,
           finalTier: adjusted.finalTier,
         })
-        .where(eq(roomSubmissions.id, sub.id))
-        .run();
+        .where(eq(roomSubmissions.id, sub.id));
 
       const p = activePlayers.find((x) => x.identityKey === sub.identityKey);
       if (p) {
-        db.update(roomPlayers)
+        await tx
+          .update(roomPlayers)
           .set({
             score: p.score + adjusted.finalPoints,
             lastRank: prevRankMap.get(p.identityKey) ?? 1,
@@ -213,75 +217,88 @@ export function finalizeRoomRound(roomRow: typeof rooms.$inferSelect): void {
               eq(roomPlayers.roomId, roomRow.id),
               eq(roomPlayers.identityKey, p.identityKey),
             ),
-          )
-          .run();
+          );
       }
     }
 
     // Update prompt crowd counts atomically once per round
-    const promptRow = db
+    const promptRow = await tx
       .select()
       .from(prompts)
       .where(eq(prompts.id, promptId))
       .get();
     if (promptRow) {
-      db.update(prompts)
+      await tx
+        .update(prompts)
         .set({ totalPlays: promptRow.totalPlays + activePlayers.length })
-        .where(eq(prompts.id, promptId))
-        .run();
+        .where(eq(prompts.id, promptId));
       for (const [ansId, c] of countByAnswer.entries()) {
-        const a = db.select().from(answers).where(eq(answers.id, ansId)).get();
+        const a = await tx
+          .select()
+          .from(answers)
+          .where(eq(answers.id, ansId))
+          .get();
         if (a) {
-          db.update(answers)
+          await tx
+            .update(answers)
             .set({ crowdCount: a.crowdCount + c })
-            .where(eq(answers.id, ansId))
-            .run();
+            .where(eq(answers.id, ansId));
         }
       }
     }
 
-    db.update(rooms)
+    await tx
+      .update(rooms)
       .set({
         status: "revealing",
         revealEndsAt: now + 12_000,
         version: freshRoom.version + 1,
         updatedAt: now,
       })
-      .where(eq(rooms.id, roomRow.id))
-      .run();
+      .where(eq(rooms.id, roomRow.id));
   });
-  tx();
 }
 
-export function maybeAdvanceExpiredRound(roomCode: string): typeof rooms.$inferSelect | null {
+export async function maybeAdvanceExpiredRound(
+  roomCode: string,
+): Promise<typeof rooms.$inferSelect | null> {
+  await ensureDbReady();
   const db = getDb();
-  const room = db.select().from(rooms).where(eq(rooms.code, roomCode.toUpperCase())).get();
+  const room = await db
+    .select()
+    .from(rooms)
+    .where(eq(rooms.code, roomCode.toUpperCase()))
+    .get();
   if (!room) return null;
   const now = Date.now();
 
   // Give 2.5s grace buffer past roundEndsAt for in-flight Tier 2 Wikidata checks
   if (room.status === "playing" && room.roundEndsAt && now >= room.roundEndsAt + 2500) {
-    finalizeRoomRound(room);
-    return db.select().from(rooms).where(eq(rooms.id, room.id)).get() ?? room;
+    await finalizeRoomRound(room);
+    return (
+      (await db.select().from(rooms).where(eq(rooms.id, room.id)).get()) ?? room
+    );
   }
 
   return room;
 }
 
-export function buildRoomSnapshot(
+export async function buildRoomSnapshot(
   roomRow: typeof rooms.$inferSelect,
   viewerIdentityKey: string | null,
 ) {
+  await ensureDbReady();
   const db = getDb();
   const settings = JSON.parse(roomRow.settingsJson) as RoomSettings;
   const promptIds = JSON.parse(roomRow.promptIdsJson) as string[];
 
-  const players = db
-    .select()
-    .from(roomPlayers)
-    .where(eq(roomPlayers.roomId, roomRow.id))
-    .all()
-    .sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt);
+  const players = (
+    await db
+      .select()
+      .from(roomPlayers)
+      .where(eq(roomPlayers.roomId, roomRow.id))
+      .all()
+  ).sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt);
 
   const playerMap = new Map(players.map((p) => [p.identityKey, p]));
 
@@ -291,13 +308,15 @@ export function buildRoomSnapshot(
     promptIds[roomRow.currentRound]
   ) {
     const pid = promptIds[roomRow.currentRound];
-    const pRow = db.select().from(prompts).where(eq(prompts.id, pid)).get();
+    const pRow = await db.select().from(prompts).where(eq(prompts.id, pid)).get();
     if (pRow) {
-      const count = db
-        .select({ id: answers.id })
-        .from(answers)
-        .where(eq(answers.promptId, pid))
-        .all().length;
+      const count = (
+        await db
+          .select({ id: answers.id })
+          .from(answers)
+          .where(eq(answers.promptId, pid))
+          .all()
+      ).length;
       currentPrompt = serializePrompt(pRow, count);
     }
   }
@@ -323,17 +342,18 @@ export function buildRoomSnapshot(
   }> = [];
 
   if (roomRow.status === "revealing") {
-    const rSubs = db
-      .select()
-      .from(roomSubmissions)
-      .where(
-        and(
-          eq(roomSubmissions.roomId, roomRow.id),
-          eq(roomSubmissions.roundIndex, roomRow.currentRound),
-        ),
-      )
-      .all()
-      .filter((s) => s.status === "accepted" || s.status === "timeout");
+    const rSubs = (
+      await db
+        .select()
+        .from(roomSubmissions)
+        .where(
+          and(
+            eq(roomSubmissions.roomId, roomRow.id),
+            eq(roomSubmissions.roundIndex, roomRow.currentRound),
+          ),
+        )
+        .all()
+    ).filter((s) => s.status === "accepted" || s.status === "timeout");
 
     // Reveal from most common (lowest pts) -> rarest (highest pts) for drama!
     rSubs.sort(
@@ -378,18 +398,19 @@ export function buildRoomSnapshot(
     tierLabel: string;
   } | null = null;
   if (viewerIdentityKey && roomRow.status === "playing") {
-    const mine = db
-      .select()
-      .from(roomSubmissions)
-      .where(
-        and(
-          eq(roomSubmissions.roomId, roomRow.id),
-          eq(roomSubmissions.roundIndex, roomRow.currentRound),
-          eq(roomSubmissions.identityKey, viewerIdentityKey),
-        ),
-      )
-      .all()
-      .find((s) => s.status === "accepted" || s.status === "timeout");
+    const mine = (
+      await db
+        .select()
+        .from(roomSubmissions)
+        .where(
+          and(
+            eq(roomSubmissions.roomId, roomRow.id),
+            eq(roomSubmissions.roundIndex, roomRow.currentRound),
+            eq(roomSubmissions.identityKey, viewerIdentityKey),
+          ),
+        )
+        .all()
+    ).find((s) => s.status === "accepted" || s.status === "timeout");
 
     if (mine) {
       const bt = mine.baseTier as TierId;
@@ -415,19 +436,20 @@ export function buildRoomSnapshot(
   } | null = null;
 
   if (roomRow.status === "finished") {
-    const allSubs = db
-      .select()
-      .from(roomSubmissions)
-      .where(eq(roomSubmissions.roomId, roomRow.id))
-      .all()
-      .filter((s) => s.status === "accepted");
+    const allSubs = (
+      await db
+        .select()
+        .from(roomSubmissions)
+        .where(eq(roomSubmissions.roomId, roomRow.id))
+        .all()
+    ).filter((s) => s.status === "accepted");
 
     const rarest = allSubs
       .slice()
       .sort((a, b) => (a.effectiveFreq ?? 1) - (b.effectiveFreq ?? 1))[0];
     const promptRows =
       promptIds.length > 0
-        ? db
+        ? await db
             .select({ id: prompts.id, promptText: prompts.promptText })
             .from(prompts)
             .where(inArray(prompts.id, promptIds))
@@ -495,13 +517,13 @@ export function buildRoomSnapshot(
   };
 }
 
-export function selectRoomPrompts(settings: RoomSettings): string[] {
-  const chosen = pickUnlimitedPromptIds(new Set(), settings.packId);
+export async function selectRoomPrompts(settings: RoomSettings): Promise<string[]> {
+  const chosen = await pickUnlimitedPromptIds(new Set(), settings.packId);
   // If host picked 10 rounds and pack/pool has >=10, top up cleanly
   if (chosen.length >= settings.rounds) {
     return chosen.slice(0, settings.rounds);
   }
-  const extra = pickUnlimitedPromptIds(new Set(chosen), settings.packId);
+  const extra = await pickUnlimitedPromptIds(new Set(chosen), settings.packId);
   return [...chosen, ...extra].slice(0, settings.rounds);
 }
 
