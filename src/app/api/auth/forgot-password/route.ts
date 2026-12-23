@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { authTokens, users } from "@/db/schema";
 import { sendPasswordResetEmail } from "@/lib/auth/mailer";
 import {
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`forgot:${ip}`, 8, 15 * 60_000);
+  const rl = await checkRateLimit(`forgot:${ip}`, 8, 15 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: `Please wait ${rl.retryAfterSec}s before requesting another link.` },
@@ -36,8 +36,9 @@ export async function POST(req: Request) {
   }
 
   const email = normalizeEmail(parsed.data.email);
+  await ensureDbReady();
   const db = getDb();
-  const user = db.select().from(users).where(eq(users.email, email)).get();
+  const user = await db.select().from(users).where(eq(users.email, email)).get();
 
   // Always return generic 200 to prevent account enumeration
   if (!user) {
@@ -49,16 +50,14 @@ export async function POST(req: Request) {
 
   const tok = generateOpaqueToken();
   const now = Date.now();
-  db.insert(authTokens)
-    .values({
-      id: `tok_${crypto.randomUUID()}`,
-      userId: user.id,
-      type: "password_reset",
-      tokenHash: tok.hash,
-      expiresAt: now + 60 * 60_000, // 1 hour
-      createdAt: now,
-    })
-    .run();
+  await db.insert(authTokens).values({
+    id: `tok_${crypto.randomUUID()}`,
+    userId: user.id,
+    type: "password_reset",
+    tokenHash: tok.hash,
+    expiresAt: now + 60 * 60_000, // 1 hour
+    createdAt: now,
+  });
 
   const mail = await sendPasswordResetEmail({
     to: user.email,
