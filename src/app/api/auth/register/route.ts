@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { authTokens, users } from "@/db/schema";
 import { sendVerificationEmail } from "@/lib/auth/mailer";
 import { mergeGuestIntoUser } from "@/lib/auth/migrate";
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`reg:${ip}`, 10, 15 * 60_000);
+  const rl = await checkRateLimit(`reg:${ip}`, 10, 15 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: `Too many sign-up attempts. Try again in ${rl.retryAfterSec}s.` },
@@ -65,8 +65,9 @@ export async function POST(req: Request) {
     }
 
     const email = normalizeEmail(parsed.data.email);
+    await ensureDbReady();
     const db = getDb();
-    const existing = db
+    const existing = await db
       .select({ id: users.id })
       .from(users)
       .where(eq(users.email, email))
@@ -96,26 +97,24 @@ export async function POST(req: Request) {
       updatedAt: now,
     };
 
-    db.insert(users).values(newUser).run();
+    await db.insert(users).values(newUser);
 
     // Seamlessly merge existing anonymous guest streaks, runs & unlocked probes
     const guestSessionId = await getGuestSessionId();
     const migration = parsed.data.mergeGuest
-      ? mergeGuestIntoUser(guestSessionId, userId)
+      ? await mergeGuestIntoUser(guestSessionId, userId)
       : { migratedRuns: 0, migratedProbes: 0 };
 
     // Mint hashed email verification token (24h expiry)
     const verifyTok = generateOpaqueToken();
-    db.insert(authTokens)
-      .values({
-        id: `tok_${crypto.randomUUID()}`,
-        userId,
-        type: "email_verify",
-        tokenHash: verifyTok.hash,
-        expiresAt: now + 24 * 60 * 60_000,
-        createdAt: now,
-      })
-      .run();
+    await db.insert(authTokens).values({
+      id: `tok_${crypto.randomUUID()}`,
+      userId,
+      type: "email_verify",
+      tokenHash: verifyTok.hash,
+      expiresAt: now + 24 * 60 * 60_000,
+      createdAt: now,
+    });
 
     const origin = req.headers.get("origin") || undefined;
     const mail = await sendVerificationEmail({
@@ -125,7 +124,7 @@ export async function POST(req: Request) {
       origin,
     });
 
-    const session = createAuthSession(
+    const session = await createAuthSession(
       userId,
       req.headers.get("user-agent"),
     );
