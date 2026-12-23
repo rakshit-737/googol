@@ -12,12 +12,12 @@ export async function GET(
 ) {
   try {
     const { code } = await context.params;
-    const room = maybeAdvanceExpiredRound(code.toUpperCase());
+    const room = await maybeAdvanceExpiredRound(code.toUpperCase());
     if (!room) {
       return NextResponse.json({ error: "Room not found." }, { status: 404 });
     }
     const identity = await getIdentityContext();
-    const snapshot = buildRoomSnapshot(room, identity.identityKey);
+    const snapshot = await buildRoomSnapshot(room, identity.identityKey);
     return NextResponse.json({
       ...snapshot,
       realtimeMode: isAblyConfigured() ? "ably" : "polling",
