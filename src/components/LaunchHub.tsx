@@ -110,6 +110,7 @@ export function LaunchHub({
     triggerSmokePlume,
     triggerConfetti,
     triggerShake,
+    boostFlight,
   } = useWarp();
   const [loadingMode, setLoadingMode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -137,6 +138,7 @@ export function LaunchHub({
       }
       triggerWarp(6, "#f5b731");
       triggerSmokePlume(0.5, 0.85, 24);
+      boostFlight(28, "#f5b731", "googol");
       triggerShake(4);
       if (data.run?.completedAt) {
         router.push(`/results/${data.run.id}`);
@@ -354,6 +356,11 @@ export function LaunchHub({
                       setActiveSample(pick);
                       triggerWarp(pick.warp, pick.color);
                       triggerSmokePlume(0.65, 0.45, 14);
+                      boostFlight(
+                        pick.pts >= 100 ? 28 : pick.pts >= 60 ? 18 : pick.pts === 20 ? 12 : 7,
+                        pick.color,
+                        pick.pts === 100 ? "googol" : pick.pts === 20 ? "decoy" : "normal",
+                      );
                       if (pick.pts >= 60) {
                         triggerSonicBoom(pick.color);
                         triggerBurst(pick.color, pick.pts === 100 ? 48 : 26);
@@ -534,6 +541,11 @@ export function LaunchHub({
               type="button"
               onClick={() => {
                 triggerWarp(t.warp, t.color);
+                boostFlight(
+                  t.pts >= 100 ? 30 : t.pts >= 60 ? 18 : t.pts === 20 ? 12 : 7,
+                  t.color,
+                  t.pts === 100 ? "googol" : t.pts === 20 ? "decoy" : "normal",
+                );
                 if (t.pts >= 60) {
                   triggerSonicBoom(t.color);
                   triggerBurst(t.color, t.pts === 100 ? 52 : 28);
