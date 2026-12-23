@@ -180,7 +180,7 @@ export function FlightLogClient({ runId }: { runId: string }) {
     <div className="flex flex-col gap-6 pb-10">
       <AltitudeRail totalScore={data.run.totalScore} />
       {/* Hero Summary Card */}
-      <section className="glass-panel rounded-3xl p-6 sm:p-8">
+      <section className="instrument-surface rounded-3xl p-6 sm:p-8">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -256,7 +256,7 @@ export function FlightLogClient({ runId }: { runId: string }) {
             <button
               type="button"
               onClick={copyShare}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
+              className="instrument-btn inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold"
             >
               {copied ? (
                 <>
