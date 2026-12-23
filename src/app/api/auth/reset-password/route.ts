@@ -1,7 +1,7 @@
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { authTokens, users } from "@/db/schema";
 import { evaluatePasswordStrength, hashPassword } from "@/lib/auth/password";
 import { sha256, verifySameOrigin } from "@/lib/auth/security";
@@ -36,9 +36,10 @@ export async function POST(req: Request) {
     );
   }
 
+  await ensureDbReady();
   const db = getDb();
   const now = Date.now();
-  const tok = db
+  const tok = await db
     .select()
     .from(authTokens)
     .where(
@@ -59,23 +60,23 @@ export async function POST(req: Request) {
   }
 
   const newHash = await hashPassword(parsed.data.password);
-  db.update(authTokens)
+  await db
+    .update(authTokens)
     .set({ usedAt: now })
-    .where(eq(authTokens.id, tok.id))
-    .run();
+    .where(eq(authTokens.id, tok.id));
 
-  db.update(users)
+  await db
+    .update(users)
     .set({
       passwordHash: newHash,
       failedLoginAttempts: 0,
       lockedUntil: null,
       updatedAt: now,
     })
-    .where(eq(users.id, tok.userId))
-    .run();
+    .where(eq(users.id, tok.userId));
 
   // Security best practice: revoke all existing sessions on password reset
-  revokeAllUserSessions(tok.userId);
+  await revokeAllUserSessions(tok.userId);
 
   const res = NextResponse.json({ ok: true });
   res.cookies.set(AUTH_COOKIE_NAME, "", {
