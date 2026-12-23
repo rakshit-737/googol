@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   if (!auth) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  revokeAllUserSessions(auth.user.id);
+  await revokeAllUserSessions(auth.user.id);
   const res = NextResponse.json({ ok: true });
   res.cookies.set(AUTH_COOKIE_NAME, "", {
     httpOnly: true,
