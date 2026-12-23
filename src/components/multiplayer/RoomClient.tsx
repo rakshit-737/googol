@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { AtlasExplorer } from "@/components/atlas/AtlasExplorer";
 import { TimerRing } from "@/components/game/TimerRing";
-import { useWarp } from "@/components/motion/CosmicCanvas";
+import { ViewportPortal, useWarp } from "@/components/motion/CosmicCanvas";
 import { RocketSvg } from "@/components/motion/RocketSvg";
 import { ScoreOdometer } from "@/components/motion/ScoreOdometer";
 import { ProbeAvatar } from "@/components/ProbeAvatar";
@@ -111,6 +111,7 @@ export function RoomClient({ code }: { code: string }) {
     triggerConfetti,
     triggerShake,
     setAltitude,
+    boostFlight,
   } = useWarp();
   const [snap, setSnap] = useState<RoomSnapshot | null>(null);
   const [collisionOverlay, setCollisionOverlay] = useState<{ label: string } | null>(null);
@@ -262,6 +263,7 @@ export function RoomClient({ code }: { code: string }) {
           if (res.isCollision) {
             soundEngine.playCollision();
             setCollisionOverlay({ label: res.matchedLabel || res.rawInput || "Match!" });
+            boostFlight(16, "#f43f5e", "decoy");
             triggerShake(10);
             triggerSonicBoom("#f43f5e");
             triggerWarp(5.5, "#f43f5e");
@@ -270,6 +272,7 @@ export function RoomClient({ code }: { code: string }) {
           } else {
             soundEngine.playTierReveal(res.finalTier);
             if (res.finalTier === "googol" || res.finalTier === "nebula") {
+              boostFlight(res.finalTier === "googol" ? 30 : 22, TIERS[res.finalTier].color, res.finalTier === "googol" ? "googol" : "normal");
               triggerSonicBoom(TIERS[res.finalTier].color);
               triggerWarp(res.finalTier === "googol" ? 10 : 6, TIERS[res.finalTier].color);
               triggerBurst(TIERS[res.finalTier].color, res.finalTier === "googol" ? 60 : 34);
@@ -290,7 +293,7 @@ export function RoomClient({ code }: { code: string }) {
       triggerConfetti(84);
       triggerShake(6);
     }
-  }, [snap, triggerWarp, triggerBurst, triggerSonicBoom, triggerConfetti, triggerShake]);
+  }, [snap, triggerWarp, triggerBurst, triggerSonicBoom, triggerConfetti, triggerShake, boostFlight]);
 
   // Server-authoritative countdown clock
   useEffect(() => {
@@ -428,66 +431,68 @@ export function RoomClient({ code }: { code: string }) {
   return (
     <div className="relative mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 pb-10">
       {/* Dual-Rocket Supernova Collision Impact Cinematic */}
-      <AnimatePresence>
-        {collisionOverlay && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            data-testid="collision-cinematic"
-            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-rose-950/35"
-          >
+      <ViewportPortal>
+        <AnimatePresence>
+          {collisionOverlay && (
             <motion.div
-              initial={{ x: "-42vw", rotate: 90 }}
-              animate={{ x: "-22px", rotate: 90 }}
-              transition={{ duration: 0.28, ease: "easeIn" }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              data-testid="collision-cinematic"
+              className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-rose-950/35"
             >
-              <RocketSvg size={54} accentColor="#f43f5e" flameColor="#fb7185" thrust={1} cracked />
+              <motion.div
+                initial={{ x: "-42vw", rotate: 90 }}
+                animate={{ x: "-22px", rotate: 90 }}
+                transition={{ duration: 0.28, ease: "easeIn" }}
+              >
+                <RocketSvg size={54} accentColor="#f43f5e" flameColor="#fb7185" thrust={1} cracked />
+              </motion.div>
+              <motion.div
+                initial={{ x: "42vw", rotate: -90 }}
+                animate={{ x: "22px", rotate: -90 }}
+                transition={{ duration: 0.28, ease: "easeIn" }}
+              >
+                <RocketSvg size={54} accentColor="#f59e0b" flameColor="#f43f5e" thrust={1} cracked />
+              </motion.div>
+              <motion.div
+                initial={{ scale: 0.5, opacity: 0 }}
+                animate={{ scale: [0.5, 1.15, 1], opacity: 1 }}
+                transition={{ delay: 0.24, duration: 0.32 }}
+                className="absolute flex flex-col items-center gap-1 rounded-2xl border border-rose-400 bg-rose-600/95 px-6 py-3 text-center text-white shadow-[0_0_50px_rgba(244,63,94,0.9)]"
+              >
+                <span className="inline-flex items-center gap-1.5 text-lg font-extrabold tracking-widest">
+                  <Zap className="h-5 w-5" /> COLLISION! −50%
+                </span>
+                <span className="text-xs font-semibold opacity-90">
+                  “{collisionOverlay.label}”
+                </span>
+              </motion.div>
             </motion.div>
-            <motion.div
-              initial={{ x: "42vw", rotate: -90 }}
-              animate={{ x: "22px", rotate: -90 }}
-              transition={{ duration: 0.28, ease: "easeIn" }}
-            >
-              <RocketSvg size={54} accentColor="#f59e0b" flameColor="#f43f5e" thrust={1} cracked />
-            </motion.div>
-            <motion.div
-              initial={{ scale: 0.5, opacity: 0 }}
-              animate={{ scale: [0.5, 1.15, 1], opacity: 1 }}
-              transition={{ delay: 0.24, duration: 0.32 }}
-              className="absolute flex flex-col items-center gap-1 rounded-2xl border border-rose-400 bg-rose-600/95 px-6 py-3 text-center text-white shadow-[0_0_50px_rgba(244,63,94,0.9)]"
-            >
-              <span className="inline-flex items-center gap-1.5 text-lg font-extrabold tracking-widest">
-                <Zap className="h-5 w-5" /> COLLISION! −50%
-              </span>
-              <span className="text-xs font-semibold opacity-90">
-                “{collisionOverlay.label}”
-              </span>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
 
-      {/* Floating Emoji Reaction Stream */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-20 z-40 h-44 overflow-hidden"
-      >
-        {reactions.map((r) => (
-          <div
-            key={r.id}
-            className="reaction-float absolute bottom-0 flex flex-col items-center"
-            style={{ left: `${r.left}%` }}
-          >
-            <span className="text-3xl">{r.emoji}</span>
-            {r.name && (
-              <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                {r.name}
-              </span>
-            )}
-          </div>
-        ))}
-      </div>
+        {/* Floating Emoji Reaction Stream */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-0 bottom-20 z-40 h-44 overflow-hidden"
+        >
+          {reactions.map((r) => (
+            <div
+              key={r.id}
+              className="reaction-float absolute bottom-0 flex flex-col items-center"
+              style={{ left: `${r.left}%` }}
+            >
+              <span className="text-3xl">{r.emoji}</span>
+              {r.name && (
+                <span className="rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                  {r.name}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      </ViewportPortal>
 
       {/* Room Header Strip */}
       <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
