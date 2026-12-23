@@ -31,7 +31,7 @@ Built directly around recurring player complaints from `r/Krillion` and web revi
 | **Cultural Bias** | Heavy US skew & unfair regional rarity | Multi-language Wikidata sitelinks curb English bias; regional packs stay opt-in |
 | **Rules Clarity** | Ambiguous granularity & sarcastic *"Too Clever"* | **Category Contract Chips** on every prompt + transparent **Decoy** spike detection |
 | **Timer & UX** | 25s pressure, lag misses & expanding ads | **35s default** (+ Zen Untimed & 20s Hardcore), validation clock-freeze, **zero ads** |
-| **Replayability** | Paywalled Unlimited & no answer sorting | **100% free Unlimited**, **14 free packs**, & sortable/searchable **Atlas Explorer** |
+| **Replayability** | Paywalled Unlimited & no answer sorting | **100% free Unlimited**, **17 free packs (incl. India Mega-Pack)**, & sortable/searchable **Atlas Explorer** |
 
 ---
 
@@ -94,9 +94,9 @@ effectiveFreq = (α * priorFreq + crowdCount) / (α + totalPlays)   # α = 40
 
 Built via [`scripts/build_wikidata_seed.py`](./scripts/build_wikidata_seed.py) from live Wikipedia & Wikidata REST APIs and disambiguation-audited:
 
-- **14 Free Packs:** 10 Global (*World Geography*, *Nature & Life*, *Global Table*, *Cosmos & Science*, *Arts, Games & Myth*, *History & Empires*, *Tech & Engineering*, *Sports & Athletics*, *Film, Lit & Pop*, *Craft & Design*) + 4 opt-in Regional (*Asia Spotlight*, *Europe Deep Dive*, *Americas & Caribbean*, *Africa, MENA & Oceania*)
-- **114 Prompts** across 12+ domains
-- **7,183 Verified Answers** (`7,131` verified Wikidata QIDs — 99.3%) & **14,646 Searchable Aliases**
+- **17 Free Packs:** 12 Global (*World Geography*, *Nature & Life*, *Global Table*, *Cosmos & Science*, *Arts, Games & Myth*, *History & Empires*, *Tech & Engineering*, *Sports & Athletics*, *Film, Lit & Pop*, *Craft & Design*, *Music, Pop & Stage*, *Cricket, Cars & Space*) + 5 opt-in Regional (**featured *India Mega-Pack*** with 18 prompts, *Asia Spotlight*, *Europe Deep Dive*, *Americas & Caribbean*, *Africa, MENA & Oceania*)
+- **151 Prompts** across 14+ domains
+- **10,210 Verified Answers** (`9,996` verified Wikidata QIDs — 97.9%) & **20,000+ Searchable Aliases**
 
 ---
 
