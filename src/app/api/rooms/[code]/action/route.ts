@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { prompts, roomPlayers, rooms, roomSubmissions } from "@/db/schema";
 import { getIdentityContext } from "@/lib/auth/session";
 import { validateGuess } from "@/lib/engine/validator";
@@ -15,10 +15,7 @@ import {
   selectRoomPrompts,
   type RoomSettings,
 } from "@/lib/multiplayer/engine";
-import {
-  getOrCreateSessionId,
-  SESSION_COOKIE_CONFIG,
-} from "@/lib/session";
+import { getOrCreateSessionId, SESSION_COOKIE_CONFIG } from "@/lib/session";
 
 const actionSchema = z.discriminatedUnion("type", [
   z.object({
@@ -76,8 +73,9 @@ export async function POST(
       );
     }
 
+    await ensureDbReady();
     const db = getDb();
-    let room = maybeAdvanceExpiredRound(upperCode);
+    let room = await maybeAdvanceExpiredRound(upperCode);
     if (!room) {
       return NextResponse.json({ error: "Room not found." }, { status: 404 });
     }
@@ -105,7 +103,7 @@ export async function POST(
       return res;
     };
 
-    const player = db
+    const player = await db
       .select()
       .from(roomPlayers)
       .where(
@@ -116,17 +114,18 @@ export async function POST(
       )
       .get();
 
-    const bump = () => {
-      db.update(rooms)
+    const bump = async () => {
+      await db
+        .update(rooms)
         .set({ version: room!.version + 1, updatedAt: now })
-        .where(eq(rooms.id, room!.id))
-        .run();
-      room = db.select().from(rooms).where(eq(rooms.id, room!.id)).get()!;
+        .where(eq(rooms.id, room!.id));
+      room = (await db.select().from(rooms).where(eq(rooms.id, room!.id)).get())!;
     };
 
     if (action.type === "join") {
       if (player) {
-        db.update(roomPlayers)
+        await db
+          .update(roomPlayers)
           .set({
             displayName: action.displayName,
             avatarProbeId: action.avatarProbeId ?? player.avatarProbeId,
@@ -137,10 +136,9 @@ export async function POST(
               eq(roomPlayers.roomId, room.id),
               eq(roomPlayers.identityKey, identityKey),
             ),
-          )
-          .run();
+          );
       } else {
-        const allPlayers = db
+        const allPlayers = await db
           .select()
           .from(roomPlayers)
           .where(eq(roomPlayers.roomId, room.id))
@@ -154,33 +152,29 @@ export async function POST(
           );
         }
         const isSpectator = room.status !== "lobby";
-        db.insert(roomPlayers)
-          .values({
-            roomId: room.id,
-            identityKey,
-            userId: identity.user?.id ?? null,
-            displayName: action.displayName,
-            avatarProbeId:
-              action.avatarProbeId ||
-              identity.user?.avatarProbeId ||
-              "sputnik-seed",
-            isHost: false,
-            isReady: false,
-            isSpectator,
-            statusLabel: "idle",
-            score: 0,
-            lastRank: allPlayers.length + 1,
-            lastSeenAt: now,
-            joinedAt: now,
-          })
-          .run();
+        await db.insert(roomPlayers).values({
+          roomId: room.id,
+          identityKey,
+          userId: identity.user?.id ?? null,
+          displayName: action.displayName,
+          avatarProbeId:
+            action.avatarProbeId ||
+            identity.user?.avatarProbeId ||
+            "sputnik-seed",
+          isHost: false,
+          isReady: false,
+          isSpectator,
+          statusLabel: "idle",
+          score: 0,
+          lastRank: allPlayers.length + 1,
+          lastSeenAt: now,
+          joinedAt: now,
+        });
       }
-      bump();
-      await publishRoomEvent(upperCode, "room:update", {
-        version: room.version,
-      });
+      await bump();
+      await publishRoomEvent(upperCode, "room:update", { version: room.version });
       return attachCookie(
-        NextResponse.json(buildRoomSnapshot(room, identityKey)),
+        NextResponse.json(await buildRoomSnapshot(room, identityKey)),
       );
     }
 
@@ -190,33 +184,30 @@ export async function POST(
       );
     }
 
-    // Touch lastSeenAt
-    db.update(roomPlayers)
+    await db
+      .update(roomPlayers)
       .set({ lastSeenAt: now })
       .where(
         and(
           eq(roomPlayers.roomId, room.id),
           eq(roomPlayers.identityKey, identityKey),
         ),
-      )
-      .run();
+      );
 
     if (action.type === "ready") {
-      db.update(roomPlayers)
+      await db
+        .update(roomPlayers)
         .set({ isReady: action.ready })
         .where(
           and(
             eq(roomPlayers.roomId, room.id),
             eq(roomPlayers.identityKey, identityKey),
           ),
-        )
-        .run();
-      bump();
-      await publishRoomEvent(upperCode, "room:update", {
-        version: room.version,
-      });
+        );
+      await bump();
+      await publishRoomEvent(upperCode, "room:update", { version: room.version });
       return attachCookie(
-        NextResponse.json(buildRoomSnapshot(room, identityKey)),
+        NextResponse.json(await buildRoomSnapshot(room, identityKey)),
       );
     }
 
@@ -243,25 +234,26 @@ export async function POST(
     if (action.type === "settings") {
       if (room.hostIdentityKey !== identityKey || room.status !== "lobby") {
         return attachCookie(
-          NextResponse.json({ error: "Only host can change settings." }, { status: 403 }),
+          NextResponse.json(
+            { error: "Only host can change settings." },
+            { status: 403 },
+          ),
         );
       }
       const prev = JSON.parse(room.settingsJson) as RoomSettings;
       const merged: RoomSettings = { ...prev, ...action.settings };
-      db.update(rooms)
+      await db
+        .update(rooms)
         .set({
           settingsJson: JSON.stringify(merged),
           version: room.version + 1,
           updatedAt: now,
         })
-        .where(eq(rooms.id, room.id))
-        .run();
-      room = db.select().from(rooms).where(eq(rooms.id, room.id)).get()!;
-      await publishRoomEvent(upperCode, "room:update", {
-        version: room.version,
-      });
+        .where(eq(rooms.id, room.id));
+      room = (await db.select().from(rooms).where(eq(rooms.id, room.id)).get())!;
+      await publishRoomEvent(upperCode, "room:update", { version: room.version });
       return attachCookie(
-        NextResponse.json(buildRoomSnapshot(room, identityKey)),
+        NextResponse.json(await buildRoomSnapshot(room, identityKey)),
       );
     }
 
@@ -272,13 +264,16 @@ export async function POST(
         );
       }
       const settings = JSON.parse(room.settingsJson) as RoomSettings;
-      const promptIds = selectRoomPrompts(settings);
-      db.update(roomPlayers)
+      const promptIds = await selectRoomPrompts(settings);
+      await db
+        .update(roomPlayers)
         .set({ score: 0, lastRank: 1, statusLabel: "idle", isSpectator: false })
-        .where(eq(roomPlayers.roomId, room.id))
-        .run();
-      db.delete(roomSubmissions).where(eq(roomSubmissions.roomId, room.id)).run();
-      db.update(rooms)
+        .where(eq(roomPlayers.roomId, room.id));
+      await db
+        .delete(roomSubmissions)
+        .where(eq(roomSubmissions.roomId, room.id));
+      await db
+        .update(rooms)
         .set({
           status: "playing",
           promptIdsJson: JSON.stringify(promptIds),
@@ -288,28 +283,25 @@ export async function POST(
           version: room.version + 1,
           updatedAt: now,
         })
-        .where(eq(rooms.id, room.id))
-        .run();
-      room = db.select().from(rooms).where(eq(rooms.id, room.id)).get()!;
-      await publishRoomEvent(upperCode, "room:update", {
-        version: room.version,
-      });
+        .where(eq(rooms.id, room.id));
+      room = (await db.select().from(rooms).where(eq(rooms.id, room.id)).get())!;
+      await publishRoomEvent(upperCode, "room:update", { version: room.version });
       return attachCookie(
-        NextResponse.json(buildRoomSnapshot(room, identityKey)),
+        NextResponse.json(await buildRoomSnapshot(room, identityKey)),
       );
     }
 
     if (action.type === "typing") {
       if (room.status === "playing" && player.statusLabel !== "locked") {
-        db.update(roomPlayers)
+        await db
+          .update(roomPlayers)
           .set({ statusLabel: action.active ? "typing" : "idle" })
           .where(
             and(
               eq(roomPlayers.roomId, room.id),
               eq(roomPlayers.identityKey, identityKey),
             ),
-          )
-          .run();
+          );
         await publishRoomEvent(upperCode, "room:status", {
           identityKey,
           statusLabel: action.active ? "typing" : "idle",
@@ -321,43 +313,44 @@ export async function POST(
     if (action.type === "submit" || action.type === "skip") {
       if (room.status !== "playing" || action.roundIndex !== room.currentRound) {
         return attachCookie(
-          NextResponse.json(
-            {
-              ...buildRoomSnapshot(room, identityKey),
-              feedback: { accepted: false, reason: "Round already moved on." },
-            },
-          ),
+          NextResponse.json({
+            ...(await buildRoomSnapshot(room, identityKey)),
+            feedback: { accepted: false, reason: "Round already moved on." },
+          }),
         );
       }
       if (player.isSpectator) {
         return attachCookie(
-          NextResponse.json({ error: "Spectators cannot submit." }, { status: 403 }),
+          NextResponse.json(
+            { error: "Spectators cannot submit." },
+            { status: 403 },
+          ),
         );
       }
 
-      // Already finalized this round?
-      const existingFinal = db
-        .select()
-        .from(roomSubmissions)
-        .where(
-          and(
-            eq(roomSubmissions.roomId, room.id),
-            eq(roomSubmissions.roundIndex, room.currentRound),
-            eq(roomSubmissions.identityKey, identityKey),
-          ),
-        )
-        .all()
-        .find((s) => s.status === "accepted" || s.status === "timeout");
+      const existingFinal = (
+        await db
+          .select()
+          .from(roomSubmissions)
+          .where(
+            and(
+              eq(roomSubmissions.roomId, room.id),
+              eq(roomSubmissions.roundIndex, room.currentRound),
+              eq(roomSubmissions.identityKey, identityKey),
+            ),
+          )
+          .all()
+      ).find((s) => s.status === "accepted" || s.status === "timeout");
 
       if (existingFinal) {
         return attachCookie(
-          NextResponse.json(buildRoomSnapshot(room, identityKey)),
+          NextResponse.json(await buildRoomSnapshot(room, identityKey)),
         );
       }
 
       const promptIds = JSON.parse(room.promptIdsJson) as string[];
       const promptId = promptIds[room.currentRound];
-      const promptRow = db
+      const promptRow = await db
         .select()
         .from(prompts)
         .where(eq(prompts.id, promptId))
@@ -369,53 +362,53 @@ export async function POST(
       }
 
       if (action.type === "skip") {
-        db.insert(roomSubmissions)
-          .values({
-            id: `rsub_${crypto.randomUUID()}`,
-            roomId: room.id,
-            roundIndex: room.currentRound,
-            promptId,
-            identityKey,
-            rawInput: "",
-            status: "timeout",
-            baseTier: "stall",
-            finalTier: "stall",
-            basePoints: 0,
-            finalPoints: 0,
-            isCollision: false,
-            isFirstDiscovery: false,
-            wasFuzzy: false,
-            matchReason: "Skipped round.",
-            submittedAt: now,
-          })
-          .run();
-        db.update(roomPlayers)
+        await db.insert(roomSubmissions).values({
+          id: `rsub_${crypto.randomUUID()}`,
+          roomId: room.id,
+          roundIndex: room.currentRound,
+          promptId,
+          identityKey,
+          rawInput: "",
+          status: "timeout",
+          baseTier: "stall",
+          finalTier: "stall",
+          basePoints: 0,
+          finalPoints: 0,
+          isCollision: false,
+          isFirstDiscovery: false,
+          wasFuzzy: false,
+          matchReason: "Skipped round.",
+          submittedAt: now,
+        });
+        await db
+          .update(roomPlayers)
           .set({ statusLabel: "timeout" })
           .where(
             and(
               eq(roomPlayers.roomId, room.id),
               eq(roomPlayers.identityKey, identityKey),
             ),
-          )
-          .run();
+          );
       } else {
         const trimmed = action.rawInput.trim();
         if (!trimmed) {
           return attachCookie(
-            NextResponse.json({ error: "Type an answer first." }, { status: 400 }),
+            NextResponse.json(
+              { error: "Type an answer first." },
+              { status: 400 },
+            ),
           );
         }
 
-        // Notify room player is verifying (clock-freeze grace!)
-        db.update(roomPlayers)
+        await db
+          .update(roomPlayers)
           .set({ statusLabel: "verifying" })
           .where(
             and(
               eq(roomPlayers.roomId, room.id),
               eq(roomPlayers.identityKey, identityKey),
             ),
-          )
-          .run();
+          );
         await publishRoomEvent(upperCode, "room:status", {
           identityKey,
           statusLabel: "verifying",
@@ -423,18 +416,18 @@ export async function POST(
 
         const outcome = await validateGuess(promptRow, trimmed);
         if (!outcome.accepted) {
-          db.update(roomPlayers)
+          await db
+            .update(roomPlayers)
             .set({ statusLabel: "idle" })
             .where(
               and(
                 eq(roomPlayers.roomId, room.id),
                 eq(roomPlayers.identityKey, identityKey),
               ),
-            )
-            .run();
+            );
           return attachCookie(
             NextResponse.json({
-              ...buildRoomSnapshot(room, identityKey),
+              ...(await buildRoomSnapshot(room, identityKey)),
               feedback: { accepted: false, reason: outcome.reason },
             }),
           );
@@ -450,65 +443,63 @@ export async function POST(
           isLiveDiscovery: matched.isLiveDiscovery,
         });
 
-        db.insert(roomSubmissions)
-          .values({
-            id: `rsub_${crypto.randomUUID()}`,
-            roomId: room.id,
-            roundIndex: room.currentRound,
-            promptId,
-            identityKey,
-            rawInput: trimmed,
-            matchedAnswerId: matched.id,
-            matchedLabel: matched.canonicalLabel,
-            status: "accepted",
-            baseTier: cls.tier,
-            finalTier: cls.tier,
-            basePoints: cls.points,
-            finalPoints: cls.points,
-            isCollision: false,
-            isFirstDiscovery: cls.isFirstDiscovery,
-            effectiveFreq: cls.effectiveFreq,
-            wasFuzzy: matched.wasFuzzy,
-            matchReason: matched.wasFuzzy ? `${matched.matchNote} ${cls.reason}` : cls.reason,
-            submittedAt: now,
-          })
-          .run();
+        await db.insert(roomSubmissions).values({
+          id: `rsub_${crypto.randomUUID()}`,
+          roomId: room.id,
+          roundIndex: room.currentRound,
+          promptId,
+          identityKey,
+          rawInput: trimmed,
+          matchedAnswerId: matched.id,
+          matchedLabel: matched.canonicalLabel,
+          status: "accepted",
+          baseTier: cls.tier,
+          finalTier: cls.tier,
+          basePoints: cls.points,
+          finalPoints: cls.points,
+          isCollision: false,
+          isFirstDiscovery: cls.isFirstDiscovery,
+          effectiveFreq: cls.effectiveFreq,
+          wasFuzzy: matched.wasFuzzy,
+          matchReason: matched.wasFuzzy
+            ? `${matched.matchNote} ${cls.reason}`
+            : cls.reason,
+          submittedAt: now,
+        });
 
-        db.update(roomPlayers)
+        await db
+          .update(roomPlayers)
           .set({ statusLabel: "locked" })
           .where(
             and(
               eq(roomPlayers.roomId, room.id),
               eq(roomPlayers.identityKey, identityKey),
             ),
-          )
-          .run();
+          );
       }
 
-      // If EVERY active player is now locked/timed out, reveal immediately!
-      const activePlayers = db
-        .select()
-        .from(roomPlayers)
-        .where(eq(roomPlayers.roomId, room.id))
-        .all()
-        .filter((p) => !p.isSpectator);
+      const activePlayers = (
+        await db
+          .select()
+          .from(roomPlayers)
+          .where(eq(roomPlayers.roomId, room.id))
+          .all()
+      ).filter((p) => !p.isSpectator);
 
       const allLocked = activePlayers.every(
         (p) => p.statusLabel === "locked" || p.statusLabel === "timeout",
       );
 
       if (allLocked) {
-        finalizeRoomRound(room);
+        await finalizeRoomRound(room);
       } else {
-        bump();
+        await bump();
       }
 
-      room = db.select().from(rooms).where(eq(rooms.id, room.id)).get()!;
-      await publishRoomEvent(upperCode, "room:update", {
-        version: room.version,
-      });
+      room = (await db.select().from(rooms).where(eq(rooms.id, room.id)).get())!;
+      await publishRoomEvent(upperCode, "room:update", { version: room.version });
       return attachCookie(
-        NextResponse.json(buildRoomSnapshot(room, identityKey)),
+        NextResponse.json(await buildRoomSnapshot(room, identityKey)),
       );
     }
 
@@ -522,7 +513,8 @@ export async function POST(
       const nextRound = room.currentRound + 1;
 
       if (nextRound >= settings.rounds) {
-        db.update(rooms)
+        await db
+          .update(rooms)
           .set({
             status: "finished",
             roundEndsAt: null,
@@ -530,14 +522,14 @@ export async function POST(
             version: room.version + 1,
             updatedAt: now,
           })
-          .where(eq(rooms.id, room.id))
-          .run();
+          .where(eq(rooms.id, room.id));
       } else {
-        db.update(roomPlayers)
+        await db
+          .update(roomPlayers)
           .set({ statusLabel: "idle" })
-          .where(eq(roomPlayers.roomId, room.id))
-          .run();
-        db.update(rooms)
+          .where(eq(roomPlayers.roomId, room.id));
+        await db
+          .update(rooms)
           .set({
             status: "playing",
             currentRound: nextRound,
@@ -546,30 +538,39 @@ export async function POST(
             version: room.version + 1,
             updatedAt: now,
           })
-          .where(eq(rooms.id, room.id))
-          .run();
+          .where(eq(rooms.id, room.id));
       }
-      room = db.select().from(rooms).where(eq(rooms.id, room.id)).get()!;
-      await publishRoomEvent(upperCode, "room:update", {
-        version: room.version,
-      });
+      room = (await db.select().from(rooms).where(eq(rooms.id, room.id)).get())!;
+      await publishRoomEvent(upperCode, "room:update", { version: room.version });
       return attachCookie(
-        NextResponse.json(buildRoomSnapshot(room, identityKey)),
+        NextResponse.json(await buildRoomSnapshot(room, identityKey)),
       );
     }
 
     if (action.type === "rematch") {
       if (room.hostIdentityKey !== identityKey) {
         return attachCookie(
-          NextResponse.json({ error: "Only host can trigger rematch." }, { status: 403 }),
+          NextResponse.json(
+            { error: "Only host can trigger rematch." },
+            { status: 403 },
+          ),
         );
       }
-      db.update(roomPlayers)
-        .set({ score: 0, lastRank: 1, isReady: false, statusLabel: "idle", isSpectator: false })
-        .where(eq(roomPlayers.roomId, room.id))
-        .run();
-      db.delete(roomSubmissions).where(eq(roomSubmissions.roomId, room.id)).run();
-      db.update(rooms)
+      await db
+        .update(roomPlayers)
+        .set({
+          score: 0,
+          lastRank: 1,
+          isReady: false,
+          statusLabel: "idle",
+          isSpectator: false,
+        })
+        .where(eq(roomPlayers.roomId, room.id));
+      await db
+        .delete(roomSubmissions)
+        .where(eq(roomSubmissions.roomId, room.id));
+      await db
+        .update(rooms)
         .set({
           status: "lobby",
           promptIdsJson: "[]",
@@ -579,14 +580,11 @@ export async function POST(
           version: room.version + 1,
           updatedAt: now,
         })
-        .where(eq(rooms.id, room.id))
-        .run();
-      room = db.select().from(rooms).where(eq(rooms.id, room.id)).get()!;
-      await publishRoomEvent(upperCode, "room:update", {
-        version: room.version,
-      });
+        .where(eq(rooms.id, room.id));
+      room = (await db.select().from(rooms).where(eq(rooms.id, room.id)).get())!;
+      await publishRoomEvent(upperCode, "room:update", { version: room.version });
       return attachCookie(
-        NextResponse.json(buildRoomSnapshot(room, identityKey)),
+        NextResponse.json(await buildRoomSnapshot(room, identityKey)),
       );
     }
 
