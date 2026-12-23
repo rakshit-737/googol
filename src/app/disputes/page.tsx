@@ -32,7 +32,7 @@ export default function DisputesPage() {
   return (
     <div className="flex flex-col gap-6 py-4">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wider text-rose-400">
+        <div className="coord-label text-[var(--accent-rose)]">
           Community Verification Queue
         </div>
         <h1 className="font-display mt-1 text-3xl font-bold sm:text-4xl">
@@ -76,10 +76,10 @@ export default function DisputesPage() {
                 <span
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
                     d.status === "approved"
-                      ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                      ? "border-emerald-400/40 bg-emerald-500/15 text-[var(--accent-emerald)]"
                       : d.status === "rejected"
-                        ? "border-rose-400/40 bg-rose-500/15 text-rose-300"
-                        : "border-amber-400/40 bg-amber-500/15 text-amber-300"
+                        ? "border-rose-400/40 bg-rose-500/15 text-[var(--accent-rose)]"
+                        : "border-amber-400/40 bg-amber-500/15 text-[var(--accent-gold)]"
                   }`}
                 >
                   {d.status === "approved" ? (
