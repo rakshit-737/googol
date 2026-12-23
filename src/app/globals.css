@@ -46,7 +46,9 @@ html[data-theme="light"] {
     color: var(--text);
     font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
     min-height: 100dvh;
-    overflow-x: hidden;
+    overflow-x: clip;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -120,6 +122,17 @@ html[data-theme="light"] .cosmic-bg {
 .gold-btn:hover {
   filter: brightness(1.06);
   box-shadow: 0 16px 40px -10px rgba(245, 183, 49, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.hero-gradient-text {
+  background-image: linear-gradient(90deg, #fde68a 0%, #f59e0b 52%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html[data-theme="light"] .hero-gradient-text {
+  background-image: linear-gradient(90deg, #b45309 0%, #d97706 48%, #0369a1 100%);
 }
 
 @keyframes orbitSpinSlow {
