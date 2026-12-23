@@ -32,7 +32,7 @@ export function TimerRing({
 
   if (totalSec <= 0) {
     return (
-      <div className="flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+      <div className="flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-[var(--accent-emerald)]">
         <InfinityIcon className="h-3.5 w-3.5" />
         <span>Zen</span>
       </div>
@@ -101,9 +101,9 @@ export function TimerRing({
         <span
           className={`absolute font-mono-num text-sm font-bold ${
             verifying
-              ? "text-cyan-300"
+              ? "text-[var(--accent-cyan)]"
               : urgent
-                ? "text-rose-400"
+                ? "text-[var(--accent-rose)]"
                 : "text-[var(--text)]"
           }`}
         >
@@ -115,7 +115,7 @@ export function TimerRing({
         </span>
       </motion.div>
       {verifying && (
-        <span className="hidden text-xs font-medium text-cyan-300 sm:inline">
+        <span className="hidden text-xs font-medium text-[var(--accent-cyan)] sm:inline">
           Clock paused · Verifying
         </span>
       )}
