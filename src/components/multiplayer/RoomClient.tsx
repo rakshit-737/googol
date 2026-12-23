@@ -500,7 +500,7 @@ export function RoomClient({ code }: { code: string }) {
           <button
             type="button"
             onClick={copyInvite}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1 font-mono-num text-sm font-bold tracking-widest text-amber-300"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1 font-mono-num text-sm font-bold tracking-widest text-[var(--accent-gold)]"
           >
             {snap.room.code}
             {copied ? (
@@ -509,7 +509,7 @@ export function RoomClient({ code }: { code: string }) {
               <Copy className="h-3.5 w-3.5" />
             )}
           </button>
-          <span className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold text-rose-300">
+          <span className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-rose)]">
             <Flame className="h-3 w-3" />
             {snap.room.settings.collisionMode === "penalty"
               ? "Collision −50%"
@@ -548,7 +548,7 @@ export function RoomClient({ code }: { code: string }) {
                 Pre-Launch Lobby ({snap.players.length}/16)
               </h1>
               <p className="text-xs text-[var(--text-muted)]">
-                Share code <strong className="text-amber-300">{snap.room.code}</strong> or copy the link above so friends join live!
+                Share code <strong className="text-[var(--accent-gold)]">{snap.room.code}</strong> or copy the link above so friends join live!
               </p>
             </div>
             <div className="flex gap-2">
