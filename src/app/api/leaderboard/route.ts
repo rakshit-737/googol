@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { playerStats, runs, users } from "@/db/schema";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { getCosmicZone, scoreToDistanceExponent } from "@/lib/engine/rarity";
@@ -14,11 +14,12 @@ export async function GET(req: Request) {
     const dateUtc = getTodayUtc();
     const dayNumber = getDayNumber(dateUtc);
 
+    await ensureDbReady();
     const db = getDb();
     const auth = await getAuthenticatedUser();
     const currentUserId = auth?.user.id ?? null;
 
-    const allUsers = db
+    const allUsers = await db
       .select({
         id: users.id,
         displayName: users.displayName,
@@ -31,11 +32,13 @@ export async function GET(req: Request) {
     const userMap = new Map(allUsers.map((u) => [u.id, u]));
 
     if (board === "daily") {
-      const completed = db
-        .select()
-        .from(runs)
-        .where(eq(runs.mode, "daily"))
-        .all()
+      const completed = (
+        await db
+          .select()
+          .from(runs)
+          .where(eq(runs.mode, "daily"))
+          .all()
+      )
         .filter((r) => r.completedAt && r.dateUtc === dateUtc)
         .filter((r) => (!unassistedOnly ? true : r.unassisted));
 
@@ -70,7 +73,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ board, dayNumber, dateUtc, rows });
     }
 
-    const statsRows = db.select().from(playerStats).all();
+    const statsRows = await db.select().from(playerStats).all();
     const sorted = statsRows
       .filter((s) => s.totalRuns > 0)
       .sort((a, b) => {
