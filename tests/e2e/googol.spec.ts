@@ -17,9 +17,9 @@ test.describe("Googol end-to-end flows", () => {
     const healthJson = await healthRes.json();
     expect(healthJson.ok).toBe(true);
     expect(healthJson.driver).toBe("libsql");
-    expect(healthJson.counts.packs).toBeGreaterThanOrEqual(14);
-    expect(healthJson.counts.prompts).toBeGreaterThanOrEqual(110);
-    expect(healthJson.counts.answers).toBeGreaterThan(7000);
+    expect(healthJson.counts.packs).toBeGreaterThanOrEqual(17);
+    expect(healthJson.counts.prompts).toBeGreaterThanOrEqual(150);
+    expect(healthJson.counts.answers).toBeGreaterThan(9500);
     await expect(
       page.getByRole("heading", { name: /Go deeper than the crowd/i }),
     ).toBeVisible();
@@ -44,6 +44,15 @@ test.describe("Googol end-to-end flows", () => {
       `/api/prompts/${firstPromptId}/atlas`,
     );
     expect(guardRes.status()).toBe(403);
+
+    // Verify Rules & Scoring Guide modal opens and pauses cleanly
+    await page.getByLabel("Rules and scoring guide").click();
+    await expect(page.getByText(/How Googol Scores & Verifies/i)).toBeVisible();
+    await page.screenshot({
+      path: "/home/rakshit-737/.gemini/antigravity-cli/brain/4c1bc0dd-c5b4-4a9c-9df2-29c8c4a0ee8e/shot-rules-modal.png",
+    });
+    await page.getByRole("button", { name: /Resume Flight/i }).click();
+    await expect(page.getByText(/How Googol Scores & Verifies/i)).toBeHidden();
 
     // On Q1, test a bogus guess to trigger inline rejection + Dispute modal
     const input = page.getByLabel("Your answer");
@@ -149,6 +158,7 @@ test.describe("Googol end-to-end flows", () => {
     await page.goto("/packs");
     await expect(page.getByText("Asia Spotlight")).toBeVisible();
     await expect(page.getByText("History & Empires")).toBeVisible();
+    await expect(page.getByText("India Mega-Pack")).toBeVisible();
     await page.screenshot({
       path: "/home/rakshit-737/.gemini/antigravity-cli/brain/4c1bc0dd-c5b4-4a9c-9df2-29c8c4a0ee8e/shot-packs-14.png",
       fullPage: true,
@@ -178,6 +188,7 @@ test.describe("Googol end-to-end flows", () => {
   test("mobile viewport has zero horizontal overflow", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
+    await page.waitForTimeout(450);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1,
     );
