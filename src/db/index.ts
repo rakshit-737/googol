@@ -1,13 +1,15 @@
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
+import { createClient, type Client } from "@libsql/client";
+import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import fs from "node:fs";
 import path from "node:path";
 import * as schema from "./schema";
 import { ensureV2Schema } from "./migrate-v2";
 
 const globalForDb = globalThis as unknown as {
-  sqlite?: Database.Database;
-  db?: ReturnType<typeof drizzle<typeof schema>>;
+  libsqlClient?: Client;
+  libsqlUrl?: string;
+  db?: LibSQLDatabase<typeof schema>;
+  readyPromise?: Promise<void>;
 };
 
 export function resolveDbPath(): string {
@@ -18,43 +20,90 @@ export function resolveDbPath(): string {
     : path.resolve(process.cwd(), cleaned);
 }
 
-function createSqlite(): Database.Database {
-  const dbPath = resolveDbPath();
-  const dir = path.dirname(dbPath);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+/**
+ * Resolves database URL seamlessly across Vercel (Turso LibSQL) and local dev/E2E (file: SQLite).
+ */
+export function resolveDbUrl(): string {
+  const turso = process.env.TURSO_DATABASE_URL?.trim();
+  if (turso) return turso;
+  const raw = process.env.DATABASE_URL?.trim();
+  if (raw && (raw.startsWith("libsql:") || raw.startsWith("https:") || raw.startsWith("http:"))) {
+    return raw;
   }
-  const sqlite = new Database(dbPath);
-  sqlite.pragma("journal_mode = WAL");
-  sqlite.pragma("foreign_keys = ON");
-  sqlite.pragma("busy_timeout = 5000");
-  // Safely apply v2 tables/columns only when base prompts table exists
-  const hasPrompts = sqlite
-    .prepare(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name='prompts'",
-    )
-    .get();
-  if (hasPrompts) {
-    ensureV2Schema(sqlite);
-  }
-  return sqlite;
+  return `file:${resolveDbPath()}`;
 }
 
-export function getSqlite(): Database.Database {
-  if (!globalForDb.sqlite) {
-    globalForDb.sqlite = createSqlite();
-  }
-  return globalForDb.sqlite;
+export function isRemoteDbUrl(url: string): boolean {
+  return (
+    url.startsWith("libsql:") ||
+    url.startsWith("https:") ||
+    url.startsWith("http:")
+  );
 }
 
-export function getDb() {
-  if (!globalForDb.db) {
-    globalForDb.db = drizzle(getSqlite(), { schema });
+export function getLibsqlClient(): Client {
+  const url = resolveDbUrl();
+  if (globalForDb.libsqlClient && globalForDb.libsqlUrl === url) {
+    return globalForDb.libsqlClient;
   }
-  return globalForDb.db;
+
+  if (!isRemoteDbUrl(url)) {
+    const filePath = url.replace(/^file:/, "");
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+  }
+
+  const client = createClient({
+    url,
+    authToken: isRemoteDbUrl(url)
+      ? process.env.TURSO_AUTH_TOKEN || undefined
+      : undefined,
+  });
+
+  globalForDb.libsqlClient = client;
+  globalForDb.libsqlUrl = url;
+  globalForDb.db = drizzle(client, { schema });
+  globalForDb.readyPromise = undefined;
+  return client;
 }
 
-export const db = new Proxy({} as ReturnType<typeof drizzle<typeof schema>>, {
+export function getDb(): LibSQLDatabase<typeof schema> {
+  const url = resolveDbUrl();
+  if (!globalForDb.db || globalForDb.libsqlUrl !== url) {
+    getLibsqlClient();
+  }
+  return globalForDb.db!;
+}
+
+/**
+ * Ensures foreign keys and v2 tables/columns are initialized once per cold start.
+ */
+export async function ensureDbReady(): Promise<void> {
+  const client = getLibsqlClient();
+  const url = globalForDb.libsqlUrl || resolveDbUrl();
+  if (!globalForDb.readyPromise) {
+    globalForDb.readyPromise = (async () => {
+      await client.execute("PRAGMA foreign_keys = ON").catch(() => {});
+      if (!isRemoteDbUrl(url)) {
+        await client.execute("PRAGMA busy_timeout = 5000").catch(() => {});
+      }
+      const check = await client.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='prompts'",
+      );
+      if (check.rows.length > 0) {
+        await ensureV2Schema(client, url);
+      }
+    })().catch((err) => {
+      globalForDb.readyPromise = undefined;
+      throw err;
+    });
+  }
+  return globalForDb.readyPromise;
+}
+
+export const db = new Proxy({} as LibSQLDatabase<typeof schema>, {
   get(_target, prop, receiver) {
     return Reflect.get(getDb(), prop, receiver);
   },
