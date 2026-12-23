@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   }
   const store = await cookies();
   const raw = store.get(AUTH_COOKIE_NAME)?.value;
-  if (raw) revokeSessionByToken(raw);
+  if (raw) await revokeSessionByToken(raw);
 
   const res = NextResponse.json({ ok: true });
   res.cookies.set(AUTH_COOKIE_NAME, "", {
