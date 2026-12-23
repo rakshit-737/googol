@@ -5,6 +5,7 @@ export type LaunchSpeed = "cinematic" | "turbo" | "minimal";
 export interface FxSettings {
   launchSpeed: LaunchSpeed;
   keyClicks: boolean;
+  masterVolume: number; // 0..1
   sfxVolume: number; // 0..1
   musicVolume: number; // 0..1
 }
@@ -12,6 +13,7 @@ export interface FxSettings {
 export const DEFAULT_FX_SETTINGS: FxSettings = {
   launchSpeed: "cinematic",
   keyClicks: true,
+  masterVolume: 0.9,
   sfxVolume: 0.8,
   musicVolume: 0.65,
 };
@@ -40,6 +42,10 @@ export function normalizeFxSettings(
       typeof raw?.keyClicks === "boolean"
         ? raw.keyClicks
         : DEFAULT_FX_SETTINGS.keyClicks,
+    masterVolume:
+      typeof raw?.masterVolume === "number"
+        ? clampUnit(raw.masterVolume)
+        : DEFAULT_FX_SETTINGS.masterVolume,
     sfxVolume:
       typeof raw?.sfxVolume === "number"
         ? clampUnit(raw.sfxVolume)
