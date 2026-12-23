@@ -184,13 +184,13 @@ export function FlightLogClient({ runId }: { runId: string }) {
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded-full bg-amber-500/15 px-3 py-0.5 font-semibold text-amber-300">
+              <span className="rounded-full bg-amber-500/15 px-3 py-0.5 font-semibold text-[var(--accent-gold)]">
                 {data.run.mode === "daily" && data.run.dayNumber
                   ? `Daily #${data.run.dayNumber}`
                   : data.run.mode.toUpperCase()}
               </span>
               {data.run.unassisted && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-0.5 font-medium text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-0.5 font-medium text-[var(--accent-emerald)]">
                   <CheckCircle2 className="h-3 w-3" />
                   Unassisted
                 </span>
@@ -203,7 +203,7 @@ export function FlightLogClient({ runId }: { runId: string }) {
             </div>
 
             <div className="mt-3 flex items-baseline gap-3">
-              <span className="font-mono-num text-5xl font-extrabold text-amber-300 sm:text-6xl">
+              <span className="font-mono-num text-5xl font-extrabold text-[var(--accent-gold)] sm:text-6xl">
                 {data.run.totalScore}
               </span>
               <span className="font-mono-num text-lg text-[var(--text-soft)]">
@@ -216,7 +216,7 @@ export function FlightLogClient({ runId }: { runId: string }) {
                 {data.run.cosmicZone}
               </span>
               <span>·</span>
-              <span className="font-mono-num text-cyan-300">
+              <span className="font-mono-num text-[var(--accent-cyan)]">
                 10<sup>{data.run.distanceExponent}</sup>
               </span>
               {data.run.percentile !== null && (
@@ -231,7 +231,7 @@ export function FlightLogClient({ runId }: { runId: string }) {
             </div>
 
             {/* Emoji Trajectory Strip */}
-            <div className="mt-4 flex items-center gap-1.5">
+            <div className="mt-4 flex flex-wrap items-center gap-1.5">
               {data.breakdown.map((b) => {
                 const t = b.submission?.tier ?? "stall";
                 return (
