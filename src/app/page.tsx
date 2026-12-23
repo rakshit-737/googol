@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import { ensureDbReady, getDb } from "@/db";
-import { answers, packs, playerStats, prompts, runs } from "@/db/schema";
+import { ensureDbReady, getDb, getLibsqlClient } from "@/db";
+import { playerStats, runs } from "@/db/schema";
 import { getDayNumber, getTodayUtc } from "@/lib/engine/scheduler";
 import { getSessionId } from "@/lib/session";
 import { LaunchHub } from "@/components/LaunchHub";
@@ -23,9 +23,15 @@ export default async function HomePage() {
   try {
     await ensureDbReady();
     const db = getDb();
-    promptCount = (await db.select({ id: prompts.id }).from(prompts).all()).length;
-    answerCount = (await db.select({ id: answers.id }).from(answers).all()).length;
-    packCount = (await db.select({ id: packs.id }).from(packs).all()).length;
+    const client = getLibsqlClient();
+    const [pkRes, prRes, ansRes] = await Promise.all([
+      client.execute("SELECT COUNT(*) AS c FROM packs"),
+      client.execute("SELECT COUNT(*) AS c FROM prompts"),
+      client.execute("SELECT COUNT(*) AS c FROM answers"),
+    ]);
+    packCount = Number(pkRes.rows[0]?.c ?? 0);
+    promptCount = Number(prRes.rows[0]?.c ?? 0);
+    answerCount = Number(ansRes.rows[0]?.c ?? 0);
 
     const sessionId = await getSessionId();
     if (sessionId) {
