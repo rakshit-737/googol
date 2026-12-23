@@ -147,13 +147,13 @@ This repo includes [`vercel.json`](./vercel.json) with strict security headers (
    - `ADMIN_REVIEW_TOKEN` — strong token protecting `/api/admin/disputes/[id]`
    - `ENABLE_LIVE_WIKIDATA=true` — enables Tier 2 live Wikidata discovery
    - `WIKIDATA_USER_AGENT` — descriptive User-Agent per Wikimedia policy
-3. **Production persistence note:** Local SQLite (`file:./data/googol.db`) is great for local dev, while Vercel serverless filesystems are ephemeral. For persistent live crowd stats, streaks, and disputes on Vercel, swap the Drizzle adapter to **Turso (LibSQL)** or **Neon Postgres** (planned cleanly in v2).
+3. **Production persistence (Vercel-ready):** All runtime routes (`src/`) and `scripts/seed.ts` use async **`@libsql/client`** (`drizzle-orm/libsql`) with zero native `better-sqlite3` addons inside Vercel serverless bundles. Create a [Turso](https://turso.tech/) database, run `TURSO_DATABASE_URL=... TURSO_AUTH_TOKEN=... pnpm db:seed`, add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in Vercel env vars, and verify via `GET /api/health`.
 
 ---
 
 ## What's Included (v2 — Vercel-Native)
 
-- **Cinematic Motion & Adaptive Audio:** 60fps `<canvas>` warp starfield scaled by rarity tier, particle bursts, orbital rocket trajectory bar with **Hot Streak** flare, odometer score counters, and zero-MP3 **procedural Web Audio SFX + adaptive cosmic synth soundtrack** (starts muted, independent header toggles).
+- **Cinematic Whole-Website Rocket Ascent & Adaptive Audio:** Every answer physically recoils and surges the entire website upward while rushing clouds, stars, cratered Moon, tumbling asteroids, ringed gas giant, icy comets, Milky Way nebula, and the golden `10¹⁰⁰` Googol Horizon portal downward past the viewport — paired with a persistent vertical `AltitudeRail`, bottom-edge thruster afterburner glow, edge plasma speed-lines, odometer score counters, and zero-MP3 **procedural Web Audio SFX + adaptive cosmic synth soundtrack** (starts muted, independent header toggles).
 - **Email + Password Auth & Guest Migration:** Node 22 `crypto.scrypt` hashing (zero native addons on Vercel), opaque SHA-256 hashed DB sessions, email verification & password reset via Resend (dev console links locally), rate limits + lockout, CSRF `Origin` checks, `/account` profile & probe badge editor, and automatic guest-to-account progress merge.
 - **Supernova Rooms (Simultaneous Multiplayer):** Shareable 6-char room codes, **Ably REST + native browser SSE** (zero client SDK bloat, automatic polling/`BroadcastChannel` fallback locally), **Collision Mode (`-50%` default)** / Unique-Only / Classic, live typing/verifying/locked presence, floating emoji reactions, sequential reveal flips, animated Race Leaderboard, and Galactic Podium with instant rematch.
 - **Verified Global Leaderboards & Turso Ready:** Daily #, Best Run, Top Streaks & 1st Discoveries (`/leaderboard`, `Unassisted Only` filter, zero emails exposed), plus `scripts/migrate_sqlite_to_turso.ts` for 1-command migration to **Turso (LibSQL)** on Vercel.
