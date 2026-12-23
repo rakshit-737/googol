@@ -26,20 +26,35 @@ class GoogolAudioEngine {
 
   private sfxEnabled = false;
   private musicEnabled = false;
+  private masterVolume = 0.9;
   private sfxVolume = 0.8;
   private musicVolume = 0.65;
   private musicMode: MusicMode = "ambient";
   private altitude = 0; // 0..100
   private loopTimer: number | null = null;
+  private sfxTimers: number[] = [];
+  private droneOscA: OscillatorNode | null = null;
+  private droneOscB: OscillatorNode | null = null;
+  private droneGain: GainNode | null = null;
+  private droneFilter: BiquadFilterNode | null = null;
+  private droneLfo: OscillatorNode | null = null;
   private step = 0;
   private hydrated = false;
 
-  // Lush cosmic chord progression (Cmaj9 -> Am9 -> Fmaj9 -> G6add9)
-  private readonly chords: number[][] = [
-    [48, 55, 59, 62, 64],
-    [45, 52, 55, 59, 62],
-    [41, 48, 52, 55, 57],
-    [43, 50, 52, 55, 59],
+  // Alternating non-repetitive lush cosmic progressions (Lydian/Maj9 shimmer)
+  private readonly chordBanks: number[][][] = [
+    [
+      [48, 55, 59, 62, 64],
+      [45, 52, 55, 59, 62],
+      [41, 48, 52, 55, 57],
+      [43, 50, 52, 55, 59],
+    ],
+    [
+      [48, 55, 62, 66, 71],
+      [50, 57, 60, 64, 67],
+      [45, 52, 59, 62, 64],
+      [41, 48, 55, 57, 60],
+    ],
   ];
 
   // Sparkling pentatonic upper sky notes
@@ -52,6 +67,7 @@ class GoogolAudioEngine {
       this.sfxEnabled = localStorage.getItem("googol-sfx") === "1";
       this.musicEnabled = localStorage.getItem("googol-music") === "1";
       const fx = getFxSettings();
+      this.masterVolume = fx.masterVolume;
       this.sfxVolume = fx.sfxVolume;
       this.musicVolume = fx.musicVolume;
     } catch {
@@ -65,6 +81,7 @@ class GoogolAudioEngine {
     return {
       sfxEnabled: this.sfxEnabled,
       musicEnabled: this.musicEnabled,
+      masterVolume: this.masterVolume,
       sfxVolume: this.sfxVolume,
       musicVolume: this.musicVolume,
       musicMode: this.musicMode,
@@ -128,7 +145,7 @@ class GoogolAudioEngine {
       this.compressor.release.value = 0.16;
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.78;
+      this.masterGain.gain.value = 0.78 * this.masterVolume;
       this.compressor.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
@@ -190,6 +207,14 @@ class GoogolAudioEngine {
     }
   }
 
+  setMasterVolume(vol: number) {
+    this.hydrate();
+    this.masterVolume = Math.max(0, Math.min(1, vol));
+    if (this.ctx && this.masterGain) {
+      this.masterGain.gain.setTargetAtTime(0.78 * this.masterVolume, this.ctx.currentTime, 0.03);
+    }
+  }
+
   setSfxVolume(vol: number) {
     this.hydrate();
     this.sfxVolume = Math.max(0, Math.min(1, vol));
@@ -227,8 +252,78 @@ class GoogolAudioEngine {
     }
   }
 
+  private startDrone() {
+    if (this.droneOscA || !this.musicEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.musicGain) return;
+    const oscA = ctx.createOscillator();
+    const oscB = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    const lfo = ctx.createOscillator();
+    const lfoDepth = ctx.createGain();
+
+    oscA.type = "sine";
+    oscA.frequency.value = 65.41; // C2 deep sub bed
+    oscB.type = "triangle";
+    oscB.frequency.value = 98.0; // G2 fifth harmonic drone
+    oscB.detune.value = 4;
+
+    filter.type = "lowpass";
+    filter.frequency.value = 180;
+    filter.Q.value = 0.7;
+
+    lfo.type = "sine";
+    lfo.frequency.value = 0.09; // slow 11s breathing cycle
+    lfoDepth.gain.value = 75;
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(filter.frequency);
+
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.linearRampToValueAtTime(0.065, ctx.currentTime + 1.8);
+
+    oscA.connect(filter);
+    oscB.connect(filter);
+    filter.connect(g);
+    g.connect(this.musicGain);
+
+    oscA.start();
+    oscB.start();
+    lfo.start();
+    this.droneOscA = oscA;
+    this.droneOscB = oscB;
+    this.droneFilter = filter;
+    this.droneGain = g;
+    this.droneLfo = lfo;
+  }
+
+  private stopDrone() {
+    if (!this.droneOscA) return;
+    const ctx = this.ctx;
+    const a = this.droneOscA;
+    const b = this.droneOscB;
+    const l = this.droneLfo;
+    const g = this.droneGain;
+    this.droneOscA = null;
+    this.droneOscB = null;
+    this.droneLfo = null;
+    this.droneGain = null;
+    this.droneFilter = null;
+    try {
+      if (ctx && g) {
+        g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2);
+      }
+      window.setTimeout(() => {
+        try { a.stop(); } catch {}
+        try { b?.stop(); } catch {}
+        try { l?.stop(); } catch {}
+      }, 650);
+    } catch {}
+  }
+
   private startLoop() {
     if (this.loopTimer !== null || typeof window === "undefined") return;
+    this.startDrone();
     const tickMs =
       this.musicMode === "urgent"
         ? 195
@@ -248,10 +343,15 @@ class GoogolAudioEngine {
       const ctx = this.ensureContext();
       if (!ctx || !this.musicGain) return;
       const now = ctx.currentTime;
-      const chordIdx = Math.floor(this.step / 8) % this.chords.length;
-      const chord = this.chords[chordIdx];
+      const bankIdx = Math.floor(this.step / 32) % this.chordBanks.length;
+      const bank = this.chordBanks[bankIdx];
+      const chordIdx = Math.floor(this.step / 8) % bank.length;
+      const chord = bank[chordIdx];
       // Altitude opens filter cutoff from warm pad (460Hz) to bright orbit (2200Hz)
       const altBright = this.altitude * 16;
+      if (this.droneFilter) {
+        this.droneFilter.frequency.setTargetAtTime(160 + this.altitude * 2.2, now, 0.5);
+      }
 
       // Lush warm pad every chord start
       if (this.step % 8 === 0) {
@@ -351,19 +451,26 @@ class GoogolAudioEngine {
           src.start(now, Math.random() * 1.5, 0.06);
         }
       } else if (this.step % 2 === 0 && Math.random() > 0.35) {
-        // Glassy starlight plucks in ambient mode
+        // Stereo-panned glassy starlight plucks in ambient mode
         const mNote = this.melody[Math.floor(Math.random() * this.melody.length)];
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = "sine";
         osc.frequency.value = this.midiToFreq(mNote);
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.085, now + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+        g.gain.linearRampToValueAtTime(0.075, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
         osc.connect(g);
-        g.connect(this.musicGain);
+        if (typeof ctx.createStereoPanner === "function") {
+          const pan = ctx.createStereoPanner();
+          pan.pan.value = (Math.random() - 0.5) * 1.1;
+          g.connect(pan);
+          pan.connect(this.musicGain);
+        } else {
+          g.connect(this.musicGain);
+        }
         osc.start(now);
-        osc.stop(now + 1.2);
+        osc.stop(now + 1.3);
       }
 
       // Soaring fifth shimmer when orbiting high (altitude >= 70)
@@ -393,6 +500,9 @@ class GoogolAudioEngine {
     if (this.loopTimer !== null) {
       clearInterval(this.loopTimer);
       this.loopTimer = null;
+    }
+    if (!this.musicEnabled) {
+      this.stopDrone();
     }
   }
 
@@ -556,11 +666,13 @@ class GoogolAudioEngine {
     this.noiseBurst(dur, "lowpass", 160, 1650, peak, 0, true, 0.9, tier === "googol");
     // Sub-bass rocket motor rumble
     this.tone(54, dur * 0.85, "sine", peak * 0.72, 0, tier === "googol" ? 96 : 78);
+    this.sfxTimers.forEach(clearTimeout);
+    this.sfxTimers = [];
     if (tier === "comet" || tier === "nebula" || tier === "googol") {
-      setTimeout(() => this.playSonicBoom(), Math.round(dur * 340));
+      this.sfxTimers.push(window.setTimeout(() => this.playSonicBoom(), Math.round(dur * 340)));
     }
     if (tier === "nebula" || tier === "googol") {
-      setTimeout(() => this.playStageSeparation(), Math.round(dur * 560));
+      this.sfxTimers.push(window.setTimeout(() => this.playStageSeparation(), Math.round(dur * 560)));
     }
   }
 
