@@ -45,6 +45,8 @@ interface Cloud { x: number; y: number; r: number; vx: number; alpha: number }
 interface Asteroid { x: number; y: number; r: number; rot: number; vrot: number; speed: number; pts: Array<[number, number]> }
 interface Comet { x: number; y: number; vx: number; vy: number; len: number; alpha: number }
 interface Meteor { x: number; y: number; vx: number; vy: number; life: number; len: number }
+interface DustMote { x: number; y: number; r: number; vx: number; vy: number; alpha: number }
+interface NebulaLobe { xRatio: number; yRatio: number; rRatio: number; color: string; drift: number; phase: number }
 interface Particle {
   x: number; y: number; vx: number; vy: number;
   life: number; maxLife: number; color: string; size: number;
@@ -85,6 +87,12 @@ export function CosmicCanvasProvider({
     asteroids: [] as Asteroid[],
     comets: [] as Comet[],
     meteors: [] as Meteor[],
+    dust: [] as DustMote[],
+    nebulae: [
+      { xRatio: 0.24, yRatio: 0.34, rRatio: 0.42, color: "56, 189, 248", drift: 0.14, phase: 0.4 },
+      { xRatio: 0.72, yRatio: 0.46, rRatio: 0.46, color: "139, 92, 246", drift: -0.11, phase: 1.8 },
+      { xRatio: 0.52, yRatio: 0.22, rRatio: 0.36, color: "245, 183, 49", drift: 0.08, phase: 3.1 },
+    ] as NebulaLobe[],
     speedLines: [] as SpeedLine[],
     particles: [] as Particle[],
     rings: [] as Ring[],
@@ -92,6 +100,7 @@ export function CosmicCanvasProvider({
     warpColor: "#f5b731",
     pointerX: 0,
     pointerY: 0,
+    scrollY: 0,
     altitude: 0,
     targetAltitude: 0,
     shakePower: 0,
@@ -262,7 +271,8 @@ export function CosmicCanvasProvider({
     let rafId = 0;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const mobile = window.innerWidth < 768;
+      const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
       canvas.width = window.innerWidth * dpr;
       canvas.height = window.innerHeight * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -317,6 +327,15 @@ export function CosmicCanvasProvider({
         speed: 14 + Math.random() * 16,
         alpha: 0.24 + Math.random() * 0.4,
       }));
+      const dustCount = w < 768 ? 14 : 26;
+      stateRef.current.dust = Array.from({ length: dustCount }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: 0.9 + Math.random() * 1.9,
+        vx: (Math.random() - 0.5) * 0.24,
+        vy: -0.08 - Math.random() * 0.22,
+        alpha: 0.08 + Math.random() * 0.16,
+      }));
     };
 
     const onResize = () => {
@@ -333,10 +352,16 @@ export function CosmicCanvasProvider({
       stateRef.current.pointerY = (e.clientY / window.innerHeight - 0.5) * 18;
     };
 
+    const onScroll = () => {
+      stateRef.current.scrollY = window.scrollY || 0;
+    };
+
     resize();
     initScene();
+    onScroll();
     window.addEventListener("resize", onResize);
     window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("scroll", onScroll, { passive: true });
 
     const drawGantry = (w: number, h: number, alt: number, isLight: boolean) => {
       // Keep narrow mobile viewports free of lattice clutter behind body copy
@@ -537,19 +562,70 @@ export function CosmicCanvasProvider({
         ctx.fillRect(0, 0, w, h);
       }
 
-      // 3. Diagonal Milky Way / Nebula dust band
+      // 3. Evolving Volumetric Multi-Lobe Nebulae + Milky Way Band
+      const scrollParallax = Math.min(180, st.scrollY * 0.12);
+      const nebBase = Math.max(0.08, sky.nebulaAlpha);
+      ctx.save();
+      for (const lobe of st.nebulae) {
+        const lx = w * lobe.xRatio + Math.sin(st.phaseTime * lobe.drift + lobe.phase) * w * 0.045 - st.pointerX * 0.6;
+        const ly = h * lobe.yRatio + Math.cos(st.phaseTime * lobe.drift * 0.8 + lobe.phase) * h * 0.03 - scrollParallax * 0.35;
+        const lr = Math.max(w, h) * lobe.rRatio;
+        const lg = ctx.createRadialGradient(lx, ly, lr * 0.06, lx, ly, lr);
+        const lobeAlpha = isLight ? nebBase * 0.08 : nebBase * 0.24;
+        lg.addColorStop(0, `rgba(${lobe.color}, ${lobeAlpha.toFixed(3)})`);
+        lg.addColorStop(0.5, `rgba(${lobe.color}, ${(lobeAlpha * 0.35).toFixed(3)})`);
+        lg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, w, h);
+      }
+      ctx.restore();
+
       if (sky.nebulaAlpha > 0.01) {
         ctx.save();
-        ctx.translate(w / 2, h * 0.42);
+        ctx.translate(w / 2, h * 0.42 - scrollParallax * 0.2);
         ctx.rotate(-0.32);
         const ng = ctx.createLinearGradient(0, -h * 0.3, 0, h * 0.3);
         ng.addColorStop(0, "rgba(0,0,0,0)");
-        ng.addColorStop(0.35, `rgba(56, 189, 248, ${(sky.nebulaAlpha * 0.12).toFixed(3)})`);
-        ng.addColorStop(0.55, `rgba(167, 139, 250, ${(sky.nebulaAlpha * 0.22).toFixed(3)})`);
-        ng.addColorStop(0.75, `rgba(244, 114, 182, ${(sky.nebulaAlpha * 0.09).toFixed(3)})`);
+        ng.addColorStop(0.35, `rgba(56, 189, 248, ${(sky.nebulaAlpha * 0.11).toFixed(3)})`);
+        ng.addColorStop(0.55, `rgba(167, 139, 250, ${(sky.nebulaAlpha * 0.19).toFixed(3)})`);
+        ng.addColorStop(0.75, `rgba(244, 114, 182, ${(sky.nebulaAlpha * 0.08).toFixed(3)})`);
         ng.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = ng;
         ctx.fillRect(-w, -h * 0.3, w * 2, h * 0.6);
+        ctx.restore();
+      }
+
+      // 3b. Subtle Atmospheric Aurora Ribbon (upper stratosphere 18..44)
+      if (!reducedMotion && !isLight && st.altitude >= 16 && st.altitude <= 46) {
+        const av = st.altitude < 24 ? (st.altitude - 16) / 8 : st.altitude > 38 ? (46 - st.altitude) / 8 : 1;
+        ctx.save();
+        ctx.globalAlpha = av * 0.16;
+        ctx.beginPath();
+        const ay = h * 0.26;
+        ctx.moveTo(0, ay);
+        for (let x = 0; x <= w; x += 60) {
+          ctx.lineTo(x, ay + Math.sin(x * 0.008 + st.phaseTime * 0.6) * 26);
+        }
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 28;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3c. Observatory Peripheral Coordinate Hairlines (wide screens only, ultra-restrained)
+      if (w >= 1120) {
+        ctx.save();
+        ctx.strokeStyle = isLight ? "rgba(15,23,42,0.065)" : "rgba(255,255,255,0.045)";
+        ctx.lineWidth = 1;
+        for (let i = 1; i <= 5; i++) {
+          const ty = (h / 6) * i - (scrollParallax * 0.08);
+          ctx.beginPath();
+          ctx.moveTo(12, ty);
+          ctx.lineTo(22, ty);
+          ctx.moveTo(w - 12, ty);
+          ctx.lineTo(w - 22, ty);
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -763,6 +839,25 @@ export function CosmicCanvasProvider({
         ctx.restore();
       }
 
+      // 8c. Subtle foreground cosmic dust motes drifting lazily
+      if (!reducedMotion && !isLight) {
+        ctx.save();
+        ctx.fillStyle = "#e0f2fe";
+        for (const dm of st.dust) {
+          dm.x += dm.vx;
+          dm.y += dm.vy + rush * 0.25;
+          if (dm.x < -10) dm.x = w + 10;
+          if (dm.x > w + 10) dm.x = -10;
+          if (dm.y < -10) dm.y = h + 10;
+          if (dm.y > h + 10) dm.y = -10;
+          ctx.globalAlpha = dm.alpha;
+          ctx.beginPath();
+          ctx.arc(dm.x, dm.y, dm.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // 9. Edge Plasma Speed-Lines during rocket surge
       if (!reducedMotion && rush > 3) {
         const lineAlpha = Math.min(0.85, (rush - 3) / 18);
@@ -915,6 +1010,7 @@ export function CosmicCanvasProvider({
       }
       window.removeEventListener("resize", onResize);
       window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("scroll", onScroll);
     };
   }, []);
 
