@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb, getSqlite } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import {
   answers,
   attemptTracker,
@@ -11,10 +11,7 @@ import {
   submissions,
 } from "@/db/schema";
 import { MAX_ATTEMPTS_PER_PROMPT, TIERS } from "@/lib/engine/constants";
-import {
-  classifyTier,
-  scoreToDistanceExponent,
-} from "@/lib/engine/rarity";
+import { classifyTier, scoreToDistanceExponent } from "@/lib/engine/rarity";
 import { updatePlayerStatsOnRunComplete } from "@/lib/engine/stats";
 import { validateGuess } from "@/lib/engine/validator";
 import { getSessionId } from "@/lib/session";
@@ -47,9 +44,9 @@ export async function POST(
       );
     }
 
+    await ensureDbReady();
     const db = getDb();
-    const sqlite = getSqlite();
-    const runRow = db.select().from(runs).where(eq(runs.id, runId)).get();
+    const runRow = await db.select().from(runs).where(eq(runs.id, runId)).get();
     if (!runRow) {
       return NextResponse.json({ error: "Run not found." }, { status: 404 });
     }
@@ -67,7 +64,7 @@ export async function POST(
     }
 
     const promptId = promptIds[promptIndex];
-    const promptRow = db
+    const promptRow = await db
       .select()
       .from(prompts)
       .where(eq(prompts.id, promptId))
@@ -76,29 +73,29 @@ export async function POST(
       return NextResponse.json({ error: "Prompt not found." }, { status: 404 });
     }
 
-    // Idempotency guard: if this slot is already finalized, return its result
-    const existingFinal = db
-      .select()
-      .from(submissions)
-      .where(
-        and(
-          eq(submissions.runId, runId),
-          eq(submissions.promptIndex, promptIndex),
-        ),
-      )
-      .all()
-      .find((s) => s.status === "accepted" || s.status === "timeout");
+    const existingFinal = (
+      await db
+        .select()
+        .from(submissions)
+        .where(
+          and(
+            eq(submissions.runId, runId),
+            eq(submissions.promptIndex, promptIndex),
+          ),
+        )
+        .all()
+    ).find((s) => s.status === "accepted" || s.status === "timeout");
 
     if (existingFinal) {
       const matched = existingFinal.matchedAnswerId
-        ? db
+        ? await db
             .select()
             .from(answers)
             .where(eq(answers.id, existingFinal.matchedAnswerId))
             .get()
         : undefined;
       const tier = existingFinal.tier as TierId;
-      const payload: SubmitResult = {
+      return NextResponse.json({
         submissionId: existingFinal.id,
         promptId,
         promptIndex,
@@ -125,13 +122,11 @@ export async function POST(
         runTotalScore: runRow.totalScore,
         runCompleted: Boolean(runRow.completedAt),
         nextIndex: runRow.currentIndex,
-      };
-      return NextResponse.json(payload);
+      } satisfies SubmitResult);
     }
 
     const now = Date.now();
-    // Anti-spam check (skipped on final timeout / skip)
-    const tracker = db
+    const tracker = await db
       .select()
       .from(attemptTracker)
       .where(
@@ -162,7 +157,6 @@ export async function POST(
       }
     }
 
-    // Handle explicit timeout or skip
     if (isFinalTimeout || isSkip) {
       const subId = `sub_${crypto.randomUUID()}`;
       const reason = isSkip
@@ -172,63 +166,60 @@ export async function POST(
       let runCompleted = false;
       let unlockedProbes: string[] = [];
 
-      const tx = sqlite.transaction(() => {
-        db.insert(submissions)
-          .values({
-            id: subId,
-            runId,
-            promptId,
-            promptIndex,
-            rawInput: rawInput.trim(),
-            matchedAnswerId: null,
-            status: "timeout",
-            tier: "stall",
-            points: 0,
-            effectiveFreq: null,
-            crowdShare: null,
-            wasFuzzy: false,
-            isDecoy: false,
-            isFirstDiscovery: false,
-            matchReason: reason,
-            latencyMs: 0,
-            createdAt: now,
-          })
-          .run();
+      await db.transaction(async (tx) => {
+        await tx.insert(submissions).values({
+          id: subId,
+          runId,
+          promptId,
+          promptIndex,
+          rawInput: rawInput.trim(),
+          matchedAnswerId: null,
+          status: "timeout",
+          tier: "stall",
+          points: 0,
+          effectiveFreq: null,
+          crowdShare: null,
+          wasFuzzy: false,
+          isDecoy: false,
+          isFirstDiscovery: false,
+          matchReason: reason,
+          latencyMs: 0,
+          createdAt: now,
+        });
 
-        db.update(prompts)
+        await tx
+          .update(prompts)
           .set({ totalPlays: promptRow.totalPlays + 1 })
-          .where(eq(prompts.id, promptId))
-          .run();
+          .where(eq(prompts.id, promptId));
 
         nextIndex = Math.max(runRow.currentIndex, promptIndex + 1);
         const completedAt =
           nextIndex >= promptIds.length ? now : runRow.completedAt;
         runCompleted = Boolean(completedAt);
 
-        db.update(runs)
+        await tx
+          .update(runs)
           .set({ currentIndex: nextIndex, completedAt })
-          .where(eq(runs.id, runId))
-          .run();
-
-        if (runCompleted && !runRow.completedAt) {
-          const runSubs = db
-            .select()
-            .from(submissions)
-            .where(eq(submissions.runId, runId))
-            .all();
-          unlockedProbes = updatePlayerStatsOnRunComplete({
-            sessionId,
-            mode: runRow.mode,
-            dateUtc: runRow.dateUtc,
-            totalScore: runRow.totalScore,
-            discoveriesCount: runSubs.filter((s) => s.isFirstDiscovery).length,
-            hitGoogol: runSubs.some((s) => s.tier === "googol"),
-          });
-        }
+          .where(eq(runs.id, runId));
       });
-      tx();
 
-      const payload: SubmitResult = {
+      if (runCompleted && !runRow.completedAt) {
+        const runSubs = await db
+          .select()
+          .from(submissions)
+          .where(eq(submissions.runId, runId))
+          .all();
+        unlockedProbes = await updatePlayerStatsOnRunComplete({
+          sessionId,
+          mode: runRow.mode,
+          dateUtc: runRow.dateUtc,
+          totalScore: runRow.totalScore,
+          discoveriesCount: runSubs.filter((s) => s.isFirstDiscovery).length,
+          hitGoogol: runSubs.some((s) => s.tier === "googol"),
+        });
+      }
+
+      return NextResponse.json({
         submissionId: subId,
         promptId,
         promptIndex,
@@ -256,24 +247,23 @@ export async function POST(
         runCompleted,
         nextIndex,
         unlockedProbes,
-      };
-      return NextResponse.json(payload);
+      } satisfies SubmitResult);
     }
 
-    // Check duplicate rejected guess on this prompt to avoid spamming
     const trimmed = rawInput.trim();
-    const prevRejected = db
-      .select()
-      .from(submissions)
-      .where(
-        and(
-          eq(submissions.runId, runId),
-          eq(submissions.promptIndex, promptIndex),
-          eq(submissions.status, "rejected"),
-        ),
-      )
-      .all()
-      .find((s) => s.rawInput.toLowerCase() === trimmed.toLowerCase());
+    const prevRejected = (
+      await db
+        .select()
+        .from(submissions)
+        .where(
+          and(
+            eq(submissions.runId, runId),
+            eq(submissions.promptIndex, promptIndex),
+            eq(submissions.status, "rejected"),
+          ),
+        )
+        .all()
+    ).find((s) => s.rawInput.toLowerCase() === trimmed.toLowerCase());
 
     if (prevRejected) {
       return NextResponse.json({
@@ -306,7 +296,6 @@ export async function POST(
       } satisfies SubmitResult);
     }
 
-    // Run 3-Tier Hybrid Validation Engine
     const validation = await validateGuess(promptRow, trimmed);
     const subId = `sub_${crypto.randomUUID()}`;
 
@@ -318,7 +307,8 @@ export async function POST(
       const cooldownUntil = wrongBurst >= 3 ? now + 700 : 0;
 
       if (tracker) {
-        db.update(attemptTracker)
+        await db
+          .update(attemptTracker)
           .set({
             attemptsCount: tracker.attemptsCount + 1,
             wrongBurstCount: wrongBurst,
@@ -330,42 +320,37 @@ export async function POST(
               eq(attemptTracker.runId, runId),
               eq(attemptTracker.promptIndex, promptIndex),
             ),
-          )
-          .run();
+          );
       } else {
-        db.insert(attemptTracker)
-          .values({
-            runId,
-            promptIndex,
-            attemptsCount: 1,
-            wrongBurstCount: wrongBurst,
-            lastAttemptAt: now,
-            cooldownUntil,
-          })
-          .run();
+        await db.insert(attemptTracker).values({
+          runId,
+          promptIndex,
+          attemptsCount: 1,
+          wrongBurstCount: wrongBurst,
+          lastAttemptAt: now,
+          cooldownUntil,
+        });
       }
 
-      db.insert(submissions)
-        .values({
-          id: subId,
-          runId,
-          promptId,
-          promptIndex,
-          rawInput: trimmed,
-          matchedAnswerId: null,
-          status: "rejected",
-          tier: "stall",
-          points: 0,
-          effectiveFreq: null,
-          crowdShare: null,
-          wasFuzzy: false,
-          isDecoy: false,
-          isFirstDiscovery: false,
-          matchReason: validation.reason,
-          latencyMs: validation.latencyMs,
-          createdAt: now,
-        })
-        .run();
+      await db.insert(submissions).values({
+        id: subId,
+        runId,
+        promptId,
+        promptIndex,
+        rawInput: trimmed,
+        matchedAnswerId: null,
+        status: "rejected",
+        tier: "stall",
+        points: 0,
+        effectiveFreq: null,
+        crowdShare: null,
+        wasFuzzy: false,
+        isDecoy: false,
+        isFirstDiscovery: false,
+        matchReason: validation.reason,
+        latencyMs: validation.latencyMs,
+        createdAt: now,
+      });
 
       return NextResponse.json({
         submissionId: subId,
@@ -398,7 +383,6 @@ export async function POST(
       } satisfies SubmitResult);
     }
 
-    // Accepted! Compute Empirical Bayes tier and commit atomically
     const matched = validation.answer;
     const classified = classifyTier({
       priorFreq: matched.priorFreq,
@@ -420,38 +404,36 @@ export async function POST(
     let runCompleted = false;
     let unlockedProbes: string[] = [];
 
-    const tx = sqlite.transaction(() => {
-      db.insert(submissions)
-        .values({
-          id: subId,
-          runId,
-          promptId,
-          promptIndex,
-          rawInput: trimmed,
-          matchedAnswerId: matched.id,
-          status: "accepted",
-          tier: classified.tier,
-          points: classified.points,
-          effectiveFreq: classified.effectiveFreq,
-          crowdShare: classified.crowdShare,
-          wasFuzzy: matched.wasFuzzy,
-          isDecoy: classified.isDecoy,
-          isFirstDiscovery: classified.isFirstDiscovery,
-          matchReason: reasonText,
-          latencyMs: validation.latencyMs,
-          createdAt: now,
-        })
-        .run();
+    await db.transaction(async (tx) => {
+      await tx.insert(submissions).values({
+        id: subId,
+        runId,
+        promptId,
+        promptIndex,
+        rawInput: trimmed,
+        matchedAnswerId: matched.id,
+        status: "accepted",
+        tier: classified.tier,
+        points: classified.points,
+        effectiveFreq: classified.effectiveFreq,
+        crowdShare: classified.crowdShare,
+        wasFuzzy: matched.wasFuzzy,
+        isDecoy: classified.isDecoy,
+        isFirstDiscovery: classified.isFirstDiscovery,
+        matchReason: reasonText,
+        latencyMs: validation.latencyMs,
+        createdAt: now,
+      });
 
-      db.update(answers)
+      await tx
+        .update(answers)
         .set({ crowdCount: matched.crowdCount + 1 })
-        .where(eq(answers.id, matched.id))
-        .run();
+        .where(eq(answers.id, matched.id));
 
-      db.update(prompts)
+      await tx
+        .update(prompts)
         .set({ totalPlays: promptRow.totalPlays + 1 })
-        .where(eq(prompts.id, promptId))
-        .run();
+        .where(eq(prompts.id, promptId));
 
       newTotalScore = runRow.totalScore + classified.points;
       nextIndex = Math.max(runRow.currentIndex, promptIndex + 1);
@@ -459,32 +441,31 @@ export async function POST(
         nextIndex >= promptIds.length ? now : runRow.completedAt;
       runCompleted = Boolean(completedAt);
 
-      db.update(runs)
+      await tx
+        .update(runs)
         .set({
           totalScore: newTotalScore,
           currentIndex: nextIndex,
           completedAt,
         })
-        .where(eq(runs.id, runId))
-        .run();
-
-      if (runCompleted && !runRow.completedAt) {
-        const runSubs = db
-          .select()
-          .from(submissions)
-          .where(eq(submissions.runId, runId))
-          .all();
-        unlockedProbes = updatePlayerStatsOnRunComplete({
-          sessionId,
-          mode: runRow.mode,
-          dateUtc: runRow.dateUtc,
-          totalScore: newTotalScore,
-          discoveriesCount: runSubs.filter((s) => s.isFirstDiscovery).length,
-          hitGoogol: runSubs.some((s) => s.tier === "googol"),
-        });
-      }
+        .where(eq(runs.id, runId));
     });
-    tx();
+
+    if (runCompleted && !runRow.completedAt) {
+      const runSubs = await db
+        .select()
+        .from(submissions)
+        .where(eq(submissions.runId, runId))
+        .all();
+      unlockedProbes = await updatePlayerStatsOnRunComplete({
+        sessionId,
+        mode: runRow.mode,
+        dateUtc: runRow.dateUtc,
+        totalScore: newTotalScore,
+        discoveriesCount: runSubs.filter((s) => s.isFirstDiscovery).length,
+        hitGoogol: runSubs.some((s) => s.tier === "googol"),
+      });
+    }
 
     return NextResponse.json({
       submissionId: subId,
