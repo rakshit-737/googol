@@ -112,20 +112,20 @@ export function TopNav() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/80 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-6">
         <Link
           href="/"
           onClick={() => soundEngine.playClick()}
-          className="group flex items-center gap-2 text-[var(--text)]"
+          className="group flex shrink-0 items-center gap-1.5 text-[var(--text)] sm:gap-2"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/15 text-amber-400 transition group-hover:scale-105 group-hover:rotate-6">
-            <Sparkles className="h-4 w-4" />
+          <span className="flex h-7 w-7 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/15 text-[var(--accent-gold)] transition group-hover:scale-105 group-hover:rotate-6 sm:h-8 sm:w-8">
+            <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </span>
           <div className="leading-none">
-            <span className="font-display text-lg font-bold tracking-tight">
+            <span className="font-display text-base font-bold tracking-tight sm:text-lg">
               GOOGOL
             </span>
-            <span className="ml-1.5 hidden rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold text-cyan-400 sm:inline">
+            <span className="ml-1.5 hidden rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold text-[var(--accent-cyan)] sm:inline">
               10¹⁰⁰
             </span>
           </div>
@@ -136,14 +136,18 @@ export function TopNav() {
             const active =
               pathname === href ||
               (href === "/multiplayer" && pathname.startsWith("/rooms/"));
+            const hideOnTiny = href === "/disputes" || href === "/how-it-works";
             return (
               <Link
                 key={href}
                 href={href}
+                aria-label={label}
                 onClick={() => soundEngine.playClick()}
-                className={`relative flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition sm:px-2.5 sm:text-sm ${
+                className={`relative items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-xs font-medium transition sm:px-2.5 sm:text-sm ${
+                  hideOnTiny ? "hidden sm:flex" : "flex"
+                } ${
                   active
-                    ? "text-amber-300"
+                    ? "text-[var(--accent-gold)]"
                     : "text-[var(--text-muted)] hover:text-[var(--text)]"
                 }`}
               >
@@ -189,7 +193,7 @@ export function TopNav() {
             {audioMenuOpen && (
               <div
                 style={{ backgroundColor: "var(--bg-elevated)" }}
-                className="absolute right-0 top-10 z-50 flex w-64 flex-col gap-2.5 rounded-2xl border border-[var(--border-strong)] p-3.5 text-xs shadow-2xl"
+                className="absolute right-0 top-10 z-50 flex w-64 max-w-[calc(100vw-1rem)] flex-col gap-2.5 rounded-2xl border border-[var(--border-strong)] p-3.5 text-xs shadow-2xl"
               >
                 <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[var(--text-soft)]">
                   <span>Flight Audio &amp; FX</span>
@@ -342,7 +346,8 @@ export function TopNav() {
           ) : (
             <Link
               href="/auth"
-              className="ml-1 inline-flex h-8 items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20"
+              aria-label="Sign In"
+              className="ml-0.5 inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/10 px-2 text-xs font-semibold text-[var(--accent-gold)] transition hover:bg-amber-500/20 sm:ml-1 sm:px-2.5"
             >
               <LogIn className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign In</span>
