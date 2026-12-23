@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { answers, prompts, runs, submissions } from "@/db/schema";
 import {
   DEFAULT_TIMER_SECONDS,
@@ -42,6 +42,7 @@ export async function POST(req: Request) {
     const { sessionId, cookieValue } = await getOrCreateSessionId();
     const auth = await getAuthenticatedUser();
     const userId = auth?.user.id ?? null;
+    await ensureDbReady();
     const db = getDb();
     const { mode, packId, hardcore } = parsed.data;
     const dateUtc = mode === "daily" ? getTodayUtc() : null;
@@ -56,11 +57,11 @@ export async function POST(req: Request) {
     let dayNumber: number | null = null;
 
     if (mode === "daily" && dateUtc) {
-      const schedule = getOrCreateDailySchedule(dateUtc);
+      const schedule = await getOrCreateDailySchedule(dateUtc);
       dayNumber = schedule.dayNumber;
 
       // Resume existing daily run for this session if already started
-      const existing = db
+      const existing = await db
         .select()
         .from(runs)
         .where(
@@ -92,12 +93,12 @@ export async function POST(req: Request) {
           startedAt: Date.now(),
           completedAt: null,
         };
-        db.insert(runs).values(newRun).run();
+        await db.insert(runs).values(newRun);
         runRow = newRun;
       }
     } else {
       // Avoid repeating prompts from the player's last 3 runs
-      const recentRuns = db
+      const recentRuns = await db
         .select()
         .from(runs)
         .where(eq(runs.sessionId, sessionId))
@@ -116,7 +117,7 @@ export async function POST(req: Request) {
         }
       }
 
-      const chosen = pickUnlimitedPromptIds(
+      const chosen = await pickUnlimitedPromptIds(
         excludeIds,
         mode === "pack" ? packId : null,
       );
@@ -143,13 +144,13 @@ export async function POST(req: Request) {
         startedAt: Date.now(),
         completedAt: null,
       };
-      db.insert(runs).values(newRun).run();
+      await db.insert(runs).values(newRun);
       runRow = newRun;
       if (dateUtc) dayNumber = getDayNumber(dateUtc);
     }
 
     const promptIds = JSON.parse(runRow.promptIdsJson) as string[];
-    const promptRows = db
+    const promptRows = await db
       .select()
       .from(prompts)
       .where(inArray(prompts.id, promptIds))
@@ -158,20 +159,23 @@ export async function POST(req: Request) {
 
     const ansCounts = new Map<string, number>();
     for (const pid of promptIds) {
-      const count = db
-        .select({ id: answers.id })
-        .from(answers)
-        .where(eq(answers.promptId, pid))
-        .all().length;
+      const count = (
+        await db
+          .select({ id: answers.id })
+          .from(answers)
+          .where(eq(answers.promptId, pid))
+          .all()
+      ).length;
       ansCounts.set(pid, count);
     }
 
-    const finalizedSubs = db
-      .select()
-      .from(submissions)
-      .where(eq(submissions.runId, runRow.id))
-      .all()
-      .filter((s) => s.status === "accepted" || s.status === "timeout");
+    const finalizedSubs = (
+      await db
+        .select()
+        .from(submissions)
+        .where(eq(submissions.runId, runRow.id))
+        .all()
+    ).filter((s) => s.status === "accepted" || s.status === "timeout");
 
     const orderedPrompts = promptIds
       .map((pid) => promptMap.get(pid))
