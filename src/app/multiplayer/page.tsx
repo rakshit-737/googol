@@ -97,7 +97,7 @@ export default function MultiplayerHubPage() {
   return (
     <div className="flex flex-col gap-6 py-4">
       <div>
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-violet-300">
+        <div className="coord-label inline-flex items-center gap-1.5 text-[var(--accent-violet)]">
           <Users className="h-3.5 w-3.5" />
           Simultaneous Multiplayer · Vercel-Native
         </div>
@@ -106,7 +106,7 @@ export default function MultiplayerHubPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--text-muted)]">
           Race friends simultaneously on identical prompts. In{" "}
-          <strong className="text-rose-300">Collision Mode</strong> (default),
+          <strong className="text-[var(--accent-rose)]">Collision Mode</strong> (default),
           if two players pick the exact same answer, both slam into a trap for
           half points!
         </p>
@@ -116,9 +116,9 @@ export default function MultiplayerHubPage() {
         {/* Create Room */}
         <form
           onSubmit={createRoom}
-          className="glass-panel flex flex-col gap-4 rounded-3xl p-6"
+          className="instrument-surface flex flex-col gap-4 rounded-3xl p-6"
         >
-          <div className="flex items-center gap-2 text-amber-300">
+          <div className="flex items-center gap-2 text-[var(--accent-gold)]">
             <Plus className="h-5 w-5" />
             <h2 className="font-display text-xl font-bold text-[var(--text)]">
               Host a New Room
@@ -198,8 +198,8 @@ export default function MultiplayerHubPage() {
                 className={`flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition ${
                   collisionMode === mode
                     ? mode === "penalty"
-                      ? "border-rose-400 bg-rose-500/15 text-rose-200"
-                      : "border-cyan-400 bg-cyan-500/15 text-cyan-200"
+                      ? "border-rose-400 bg-rose-500/15 text-[var(--accent-rose)]"
+                      : "border-cyan-400 bg-cyan-500/15 text-[var(--accent-cyan)]"
                     : "border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--border-strong)]"
                 }`}
               >
@@ -225,7 +225,7 @@ export default function MultiplayerHubPage() {
           <button
             type="submit"
             disabled={creating}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-amber-500 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:opacity-60"
+            className="gold-btn inline-flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-bold disabled:opacity-60"
           >
             <Play className="h-4 w-4" />
             {creating ? "Opening Airlock..." : "Create Supernova Room"}
