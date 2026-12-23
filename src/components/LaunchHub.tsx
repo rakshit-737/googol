@@ -14,15 +14,14 @@ import {
   Rocket,
   Scale,
   ShieldCheck,
-  Sparkles,
   Timer,
   Users,
   Zap,
 } from "lucide-react";
 import { useWarp } from "@/components/motion/CosmicCanvas";
+import { GoogolMark } from "@/components/motion/GoogolMark";
 import { RocketSvg } from "@/components/motion/RocketSvg";
 import { ScoreOdometer } from "@/components/motion/ScoreOdometer";
-import { SpotlightCard } from "@/components/motion/SpotlightCard";
 import { soundEngine } from "@/lib/audio";
 
 interface LaunchHubProps {
@@ -44,6 +43,8 @@ const SAMPLE_PICKS = [
     label: "Pizza",
     meta: "168 sitelinks · Q177",
     tier: "Echo",
+    tierId: "echo" as const,
+    exp: 14,
     pts: 10,
     color: "#60a5fa",
     warp: 1.4,
@@ -54,6 +55,8 @@ const SAMPLE_PICKS = [
     label: "Shakshuka",
     meta: "Crowd spike · Q1413283",
     tier: "Decoy",
+    tierId: "decoy" as const,
+    exp: 28,
     pts: 20,
     color: "#f43f5e",
     warp: 2.0,
@@ -64,6 +67,8 @@ const SAMPLE_PICKS = [
     label: "Khachapuri",
     meta: "Rare cut · Q1145689",
     tier: "Comet",
+    tierId: "comet" as const,
+    exp: 68,
     pts: 60,
     color: "#a78bfa",
     warp: 4.0,
@@ -74,9 +79,11 @@ const SAMPLE_PICKS = [
     label: "Egusi",
     meta: "11 sitelinks · Q5348573",
     tier: "One in a Googol",
+    tierId: "googol" as const,
+    exp: 100,
     pts: 100,
     color: "#f5b731",
-    warp: 9.0,
+    warp: 9.2,
     note: "West African melon-seed soup — verified deep cut!",
   },
 ];
@@ -151,42 +158,87 @@ export function LaunchHub({
     }
   }
 
+  function fireTier(
+    pts: number,
+    color: string,
+    warp: number,
+    tier: "echo" | "decoy" | "drifter" | "comet" | "nebula" | "googol",
+  ) {
+    triggerWarp(warp, color);
+    triggerSmokePlume(0.68, 0.48, pts >= 60 ? 18 : 10);
+    boostFlight(
+      pts >= 100 ? 28 : pts >= 60 ? 18 : pts === 20 ? 12 : 7,
+      color,
+      pts === 100 ? "googol" : pts === 20 ? "decoy" : "normal",
+    );
+    if (pts >= 60) {
+      triggerSonicBoom(color);
+      triggerBurst(color, pts === 100 ? 48 : 26);
+    }
+    if (pts === 100) {
+      triggerConfetti(38);
+      triggerShake(5);
+    }
+    soundEngine.playTierReveal(tier);
+  }
+
   return (
-    <div className="flex flex-col gap-10 py-4 sm:py-8">
-      {/* Split Flagship Hero */}
-      <section className="grid items-center gap-8 lg:grid-cols-[1.2fr_0.8fr]">
+    <div className="flex flex-col gap-12 py-4 sm:gap-16 sm:py-8">
+      {/* Open-Canvas Flagship Launch Environment */}
+      <section className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
         <div className="flex flex-col items-start">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-1 text-xs font-medium text-[var(--text-muted)]">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-            <span className="font-semibold text-[var(--text)]">
-              Daily #{dayNumber}
+          <motion.div
+            initial={{ opacity: 0.85, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="inline-flex items-center gap-2.5 border-b border-[var(--hairline)] pb-2 text-xs text-[var(--text-muted)]"
+          >
+            <GoogolMark size={20} />
+            <span className="font-mono-num font-semibold text-[var(--text)]">
+              DAILY #{dayNumber}
             </span>
-            <span className="opacity-40">·</span>
+            <span className="h-1 w-1 rounded-full bg-[var(--accent-emerald)]" />
             <span className="font-mono-num">{dateUtc} UTC</span>
-          </div>
+          </motion.div>
 
-          <h1 className="font-display mt-5 text-4xl font-bold leading-[1.04] sm:text-6xl">
+          <motion.h1
+            initial={{ opacity: 0.9, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.26, delay: 0.03, ease: [0.22, 1, 0.36, 1] }}
+            className="font-display mt-5 text-4xl font-bold leading-[1.02] sm:text-6xl"
+          >
             Go deeper than{" "}
-            <span className="hero-gradient-text">
-              the crowd.
-            </span>
-          </h1>
+            <span className="hero-gradient-text">the crowd.</span>
+          </motion.h1>
 
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--text-muted)] sm:text-lg">
-            Seven open-ended prompts. One shot per prompt to pull the rarest
-            valid answer — verified live on{" "}
-            <strong className="text-[var(--text)]">Wikidata</strong>, scored
-            with open{" "}
-            <strong className="text-[var(--text)]">Empirical Bayes math</strong>
-            , with zero ads or paywalls.
-          </p>
+          <motion.p
+            initial={{ opacity: 0.85, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.26, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-5 max-w-lg text-base leading-relaxed text-[var(--text-muted)] sm:text-[17px]"
+          >
+            Seven open-ended prompts. One shot per prompt to reach the{" "}
+            <strong className="font-semibold text-[var(--text)]">
+              Googol Horizon (10¹⁰⁰)
+            </strong>{" "}
+            — verified live on{" "}
+            <strong className="font-semibold text-[var(--text)]">
+              Wikidata
+            </strong>
+            , scored with transparent Empirical Bayes math.
+          </motion.p>
 
-          {/* Primary Actions */}
-          <div className="mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          {/* Primary Launch Triggers */}
+          <motion.div
+            initial={{ opacity: 0.85, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.26, delay: 0.09, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row"
+          >
             {todayDailyDone && todayDailyRunId ? (
               <Link
                 href={`/results/${todayDailyRunId}`}
-                className="gold-btn inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 text-sm font-bold transition hover:-translate-y-0.5"
+                className="gold-btn inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 text-sm font-bold"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 View Daily #{dayNumber} Log
@@ -197,7 +249,7 @@ export function LaunchHub({
                 type="button"
                 onClick={() => startRun("daily")}
                 disabled={loadingMode !== null}
-                className="gold-btn inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 text-sm font-bold transition hover:-translate-y-0.5 disabled:opacity-60"
+                className="gold-btn inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 text-sm font-bold disabled:opacity-60"
               >
                 <Rocket className="h-4 w-4" />
                 {loadingMode === "daily"
@@ -210,22 +262,27 @@ export function LaunchHub({
               type="button"
               onClick={() => startRun("unlimited")}
               disabled={loadingMode !== null}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-white/[0.04] px-6 text-sm font-semibold text-[var(--text)] transition hover:border-sky-400/50 hover:bg-white/[0.07] disabled:opacity-60"
+              className="instrument-btn inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold disabled:opacity-60"
             >
-              <InfinityIcon className="h-4 w-4 text-sky-400" />
+              <InfinityIcon className="h-4 w-4 text-[var(--accent-cyan)]" />
               {loadingMode === "unlimited" ? "Shuffling…" : "Free Unlimited"}
             </button>
-          </div>
+          </motion.div>
 
-          {/* Secondary Modes */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-[var(--text-muted)]">
+          {/* Secondary Mode Controls (hairline-separated, zero box soup) */}
+          <motion.div
+            initial={{ opacity: 0.8 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.25, delay: 0.12 }}
+            className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs font-medium text-[var(--text-muted)]"
+          >
             <Link
               href="/multiplayer"
               onClick={() => soundEngine.playClick()}
               className="inline-flex items-center gap-1.5 text-[var(--accent-gold)] transition hover:opacity-80"
             >
               <Users className="h-3.5 w-3.5" />
-              Play Multiplayer Rooms →
+              Multiplayer Rooms →
             </Link>
             <button
               type="button"
@@ -233,345 +290,298 @@ export function LaunchHub({
               disabled={loadingMode !== null}
               className="inline-flex items-center gap-1.5 transition hover:text-[var(--text)]"
             >
-              <Timer className="h-3.5 w-3.5 text-emerald-400" />
+              <Timer className="h-3.5 w-3.5 text-[var(--accent-emerald)]" />
               Zen Practice
             </button>
             <button
               type="button"
               onClick={() => startRun("unlimited", true)}
               disabled={loadingMode !== null}
-              className="inline-flex items-center gap-1.5 transition hover:text-rose-300"
+              className="inline-flex items-center gap-1.5 transition hover:text-[var(--accent-rose)]"
             >
-              <Zap className="h-3.5 w-3.5 text-rose-400" />
+              <Zap className="h-3.5 w-3.5 text-[var(--accent-rose)]" />
               Hardcore (20s)
             </button>
             <Link
               href="/packs"
               className="inline-flex items-center gap-1.5 transition hover:text-[var(--text)]"
             >
-              <Compass className="h-3.5 w-3.5 text-sky-400" />
+              <Compass className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
               {packCount} Free Packs
             </Link>
-          </div>
+          </motion.div>
 
           {error && (
-            <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-300">
+            <p className="mt-4 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2 text-xs text-[var(--accent-rose)]">
               {error}
             </p>
           )}
         </div>
 
-        {/* Right: Interactive Sample Prompt Card + Mini Orbit Graphic */}
+        {/* Right: Signature Interactive Flight Instrument Console */}
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="glass-panel relative overflow-hidden rounded-3xl p-6"
+          initial={{ opacity: 0.88, y: 10, scale: 0.99 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.32, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+          className="instrument-surface overflow-hidden rounded-3xl p-6 sm:p-7"
         >
-          {/* Decorative animated orbital rings in corner */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 180 180"
-            className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 opacity-30"
-          >
-            <g className="orbit-cw">
-              <circle
-                cx="90"
-                cy="90"
-                r="72"
-                fill="none"
-                stroke="#38bdf8"
-                strokeDasharray="4 8"
-                strokeWidth="1"
-              />
-              <circle cx="162" cy="90" r="3" fill="#38bdf8" />
-            </g>
-            <g className="orbit-ccw">
-              <circle
-                cx="90"
-                cy="90"
-                r="50"
-                fill="none"
-                stroke="#f5b731"
-                strokeWidth="1"
-                strokeOpacity="0.65"
-              />
-              <circle cx="40" cy="90" r="3" fill="#f5b731" />
-            </g>
-          </svg>
-
-          {/* Idle steaming launchpad gantry accent */}
-          <div className="mb-3 flex items-end gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3">
-            <div className="relative flex flex-col items-center">
+          {/* Instrument Header & Live Thrust Rocket */}
+          <div className="flex items-center gap-4 border-b border-[var(--hairline)] pb-4">
+            <div className="relative flex h-16 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-input)]/80">
               <span
                 aria-hidden="true"
-                className="pad-steam absolute bottom-0 left-1 h-4 w-4 rounded-full bg-slate-200/40 blur-sm"
-                style={{ "--sx": "-18px", "--delay": "0s" } as React.CSSProperties}
+                className="pad-steam absolute bottom-1 left-2 h-3.5 w-3.5 rounded-full bg-slate-200/35 blur-sm"
+                style={{ "--sx": "-14px", "--delay": "0s" } as React.CSSProperties}
               />
               <span
                 aria-hidden="true"
-                className="pad-steam absolute bottom-0 right-1 h-4 w-4 rounded-full bg-amber-100/40 blur-sm"
-                style={{ "--sx": "18px", "--delay": "0.9s" } as React.CSSProperties}
+                className="pad-steam absolute bottom-1 right-2 h-3.5 w-3.5 rounded-full bg-amber-100/35 blur-sm"
+                style={{ "--sx": "14px", "--delay": "0.8s" } as React.CSSProperties}
               />
               <motion.div
-                animate={{ y: [0, -2, 0] }}
-                transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
+                key={activeSample.id}
+                initial={{ y: 8, scale: 0.92 }}
+                animate={{ y: [0, -3, 0], scale: 1 }}
+                transition={{
+                  y: { duration: 2.2, repeat: Infinity, ease: "easeInOut" },
+                  scale: { type: "spring", stiffness: 320, damping: 18 },
+                }}
               >
                 <RocketSvg
                   size={34}
                   accentColor={activeSample.color}
                   flameColor={activeSample.color}
-                  thrust={activeSample.pts >= 60 ? 0.55 : 0.25}
+                  thrust={activeSample.pts >= 100 ? 1 : activeSample.pts >= 60 ? 0.72 : 0.32}
+                  stageDetached={activeSample.pts >= 100}
                 />
               </motion.div>
             </div>
-            <div className="min-w-0 flex-1 text-left">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[var(--accent-gold)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-gold)] animate-pulse" />
-                Pad Ready · T-0
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="coord-label text-[var(--accent-gold)]">
+                  Pad Ready · Test Ignition
+                </span>
+                <span className="font-mono-num text-xs font-bold text-[var(--accent-cyan)]">
+                  10<sup>{activeSample.exp}</sup>
+                </span>
               </div>
-              <div className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Pick a sample below to fire its engine burst &amp; rarity chime.
-              </div>
+              <h2 className="font-display mt-1 text-[17px] font-bold leading-snug text-[var(--text)]">
+                Name a traditional dish from any world cuisine.
+              </h2>
             </div>
           </div>
 
-          <div className="relative z-10">
-            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-[var(--text-soft)]">
-              <span>Try How Scoring Works</span>
-              <span className="font-mono-num text-[var(--accent-gold)]">Global Table</span>
-            </div>
-            <h2 className="font-display mt-2 text-lg font-bold">
-              Name a traditional dish from any world cuisine.
-            </h2>
-
-            <div className="mt-4 flex flex-col gap-2">
-              {SAMPLE_PICKS.map((pick) => {
-                const selected = activeSample.id === pick.id;
-                return (
-                  <button
-                    key={pick.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveSample(pick);
-                      triggerWarp(pick.warp, pick.color);
-                      triggerSmokePlume(0.65, 0.45, 14);
-                      boostFlight(
-                        pick.pts >= 100 ? 28 : pick.pts >= 60 ? 18 : pick.pts === 20 ? 12 : 7,
-                        pick.color,
-                        pick.pts === 100 ? "googol" : pick.pts === 20 ? "decoy" : "normal",
-                      );
-                      if (pick.pts >= 60) {
-                        triggerSonicBoom(pick.color);
-                        triggerBurst(pick.color, pick.pts === 100 ? 48 : 26);
-                      }
-                      if (pick.pts === 100) {
-                        triggerConfetti(36);
-                        triggerShake(5);
-                      }
-                      soundEngine.playTierReveal(
-                        pick.id === "pizza"
-                          ? "echo"
-                          : pick.id === "shakshuka"
-                            ? "decoy"
-                            : pick.id === "khachapuri"
-                              ? "comet"
-                              : "googol",
-                      );
-                    }}
-                    className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${
-                      selected
-                        ? "bg-white/[0.06]"
-                        : "border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.05]"
-                    }`}
-                    style={selected ? { borderColor: `${pick.color}99` } : undefined}
-                  >
-                    <div>
-                      <div className="text-sm font-semibold text-[var(--text)]">
-                        {pick.label}
+          {/* Interactive Sample Selector Rows (hairline-separated, zero stacked boxes!) */}
+          <div className="mt-1 divide-y divide-[var(--hairline)]">
+            {SAMPLE_PICKS.map((pick) => {
+              const selected = activeSample.id === pick.id;
+              return (
+                <button
+                  key={pick.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveSample(pick);
+                    fireTier(pick.pts, pick.color, pick.warp, pick.tierId);
+                  }}
+                  className={`group flex w-full items-center justify-between gap-3 py-3 text-left transition ${
+                    selected
+                      ? "bg-transparent"
+                      : "opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full transition-transform group-hover:scale-125"
+                      style={{
+                        backgroundColor: pick.color,
+                        boxShadow: selected ? `0 0 12px ${pick.color}` : "none",
+                      }}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-[var(--text)]">
+                          {pick.label}
+                        </span>
+                        <span className="hidden text-[11px] text-[var(--text-soft)] sm:inline">
+                          {pick.tier}
+                        </span>
                       </div>
-                      <div className="font-mono-num text-[10px] text-[var(--text-soft)]">
+                      <div className="font-mono-num text-[11px] text-[var(--text-soft)]">
                         {pick.meta}
                       </div>
                     </div>
-                    <span
-                      className="font-mono-num rounded-full border border-black/10 px-2.5 py-0.5 text-xs font-extrabold text-slate-950"
-                      style={{
-                        backgroundColor: pick.color,
-                      }}
-                    >
-                      +{pick.pts}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              className="mt-4 flex items-center justify-between gap-3 rounded-2xl border p-3.5"
-              style={{
-                borderColor: `${activeSample.color}66`,
-                backgroundColor: `${activeSample.color}12`,
-              }}
-            >
-              <div>
-                <div
-                  className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--text)]"
-                >
+                  </div>
                   <span
-                    className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
+                    className="font-mono-num shrink-0 rounded-full border border-black/10 px-2.5 py-0.5 text-xs font-extrabold text-slate-950 transition-transform group-active:scale-95"
+                    style={{
+                      backgroundColor: pick.color,
+                      opacity: selected ? 1 : 0.72,
+                    }}
+                  >
+                    +{pick.pts}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Tier Readout & Altitude Bar */}
+          <div className="mt-4 border-t border-[var(--hairline)] pt-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="coord-label flex items-center gap-1.5 text-[var(--text)]">
+                  <span
+                    className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: activeSample.color }}
                   />
                   {activeSample.tier}
                 </div>
-                <div className="mt-0.5 text-xs text-[var(--text)]/90">
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
                   {activeSample.note}
-                </div>
+                </p>
               </div>
               <ScoreOdometer
                 value={activeSample.pts}
                 prefix="+"
-                className="shrink-0 text-2xl font-extrabold"
+                className="shrink-0 text-3xl font-extrabold text-[var(--text)]"
+              />
+            </div>
+
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-500/20">
+              <motion.div
+                initial={false}
+                animate={{ width: `${activeSample.exp}%` }}
+                transition={{ type: "spring", stiffness: 180, damping: 22 }}
+                className="h-full rounded-full"
+                style={{ backgroundColor: activeSample.color }}
               />
             </div>
           </div>
         </motion.div>
       </section>
 
-      {/* Telemetry Stats Strip */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="glass-panel rounded-2xl p-4">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-[var(--text-soft)]">
-            <Flame className="h-3.5 w-3.5 text-amber-400" />
+      {/* Open-Canvas Telemetry Strip (hairline architectural dividers, zero cards!) */}
+      <section className="grid grid-cols-2 gap-x-6 gap-y-5 border-y border-[var(--hairline)] py-6 sm:grid-cols-4 sm:divide-x sm:divide-[var(--hairline)]">
+        <div className="sm:pr-4">
+          <div className="coord-label flex items-center gap-1.5">
+            <Flame className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
             Streak
           </div>
-          <div className="mt-1 font-mono-num text-2xl font-bold">
+          <div className="mt-1.5 font-mono-num text-3xl font-bold text-[var(--text)]">
             {currentStreak}d
           </div>
         </div>
-        <div className="glass-panel rounded-2xl p-4">
-          <div className="text-[10px] font-semibold uppercase tracking-widest text-[var(--text-soft)]">
-            Best Run
-          </div>
-          <div className="mt-1 font-mono-num text-2xl font-bold text-[var(--accent-gold)]">
-            {bestRunScore}
-            <span className="text-xs font-normal text-[var(--text-soft)]">
+        <div className="sm:px-6">
+          <div className="coord-label">Best Run</div>
+          <div className="mt-1.5 font-mono-num text-3xl font-bold text-[var(--accent-gold)]">
+            <ScoreOdometer value={bestRunScore} />
+            <span className="ml-1 text-xs font-normal text-[var(--text-soft)]">
               /700
             </span>
           </div>
         </div>
-        <div className="glass-panel rounded-2xl p-4">
-          <div className="text-[10px] font-semibold uppercase tracking-widest text-[var(--text-soft)]">
-            Discoveries
-          </div>
-          <div className="mt-1 font-mono-num text-2xl font-bold text-[var(--accent-cyan)]">
-            {totalDiscoveries}
+        <div className="sm:px-6">
+          <div className="coord-label">Discoveries</div>
+          <div className="mt-1.5 font-mono-num text-3xl font-bold text-[var(--accent-cyan)]">
+            <ScoreOdometer value={totalDiscoveries} />
           </div>
         </div>
-        <div className="glass-panel rounded-2xl p-4">
-          <div className="text-[10px] font-semibold uppercase tracking-widest text-[var(--text-soft)]">
-            Verified Atlas
-          </div>
-          <div className="mt-1 font-mono-num text-2xl font-bold">
-            {answerCount.toLocaleString()}
-            <span className="ml-1 text-[11px] font-normal text-[var(--text-soft)]">
+        <div className="sm:pl-6">
+          <div className="coord-label">Verified Atlas</div>
+          <div className="mt-1.5 font-mono-num text-3xl font-bold text-[var(--text)]">
+            <ScoreOdometer value={answerCount} />
+            <span className="ml-1.5 text-xs font-normal text-[var(--text-soft)]">
               / {promptCount}
             </span>
           </div>
         </div>
       </section>
 
-      {/* Core Principles */}
-      <section className="grid gap-4 sm:grid-cols-3">
-        <SpotlightCard className="rounded-2xl p-5">
-          <ShieldCheck className="h-5 w-5 text-emerald-400" />
-          <h2 className="font-display mt-3 text-base font-semibold">
+      {/* Three Architectural Pillars (open typography, zero card clutter) */}
+      <section className="grid gap-8 sm:grid-cols-3 sm:gap-10">
+        <div className="flex flex-col gap-2">
+          <ShieldCheck className="h-5 w-5 text-[var(--accent-emerald)]" />
+          <h2 className="font-display text-lg font-bold text-[var(--text)]">
             No &ldquo;Expertise Curse&rdquo;
           </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
-            Obscure valid answers check live against Wikidata while your clock
-            pauses — or submit a source link for retroactive points.
+          <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+            Obscure valid answers check live on Wikidata while your clock pauses
+            — or challenge with a source URL for retroactive points.
           </p>
-        </SpotlightCard>
+        </div>
 
-        <SpotlightCard className="rounded-2xl p-5">
-          <Scale className="h-5 w-5 text-amber-400" />
-          <h2 className="font-display mt-3 text-base font-semibold">
+        <div className="flex flex-col gap-2">
+          <Scale className="h-5 w-5 text-[var(--accent-gold)]" />
+          <h2 className="font-display text-lg font-bold text-[var(--text)]">
             Open Rarity Math
           </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
+          <p className="text-sm leading-relaxed text-[var(--text-muted)]">
             Zero AI vibes or single handpicked winners. Empirical Bayes blends
             pageviews, global sitelinks, and real crowd picks transparently.
           </p>
-        </SpotlightCard>
+        </div>
 
-        <SpotlightCard className="rounded-2xl p-5">
-          <Globe2 className="h-5 w-5 text-sky-400" />
-          <h2 className="font-display mt-3 text-base font-semibold">
+        <div className="flex flex-col gap-2">
+          <Globe2 className="h-5 w-5 text-[var(--accent-cyan)]" />
+          <h2 className="font-display text-lg font-bold text-[var(--text)]">
             Global, Free &amp; Live
           </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
-            Multi-language sitelinks curb US bias, Unlimited and {packCount} packs are
-            free forever, and Supernova Rooms let friends collide live.
+          <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+            Multi-language sitelinks curb US bias, Unlimited and {packCount} packs
+            (including our India Mega-Pack) are free forever, and Supernova Rooms
+            let friends collide live.
           </p>
-        </SpotlightCard>
+        </div>
       </section>
 
-      {/* Interactive Tier Warp Preview */}
-      <section className="glass-panel rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Continuous Orbital Spectrum Scale Instrument */}
+      <section className="border-t border-[var(--hairline)] pt-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="font-display flex items-center gap-2 text-lg font-semibold">
-              <Sparkles className="h-4 w-4 text-amber-400" />
-              Cosmic Scale Tiers
+            <div className="coord-label">Interactive Spectrum</div>
+            <h2 className="font-display mt-1 text-2xl font-bold text-[var(--text)]">
+              From Low Orbit to 10¹⁰⁰
             </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Click any tier to preview its warp speed &amp; audio chime.
-            </p>
           </div>
           <Link
             href="/how-it-works"
-            className="text-xs font-medium text-sky-400 hover:underline"
+            className="text-xs font-semibold text-[var(--accent-cyan)] hover:underline"
           >
             Inspect exact formula →
           </Link>
         </div>
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-6">
+
+        {/* Continuous glowing gradient spectrum line */}
+        <div
+          aria-hidden="true"
+          className="mt-6 h-1.5 w-full rounded-full"
+          style={{
+            backgroundImage:
+              "linear-gradient(90deg, #60a5fa 0%, #f43f5e 18%, #34d399 36%, #a78bfa 56%, #fb923c 78%, #f5b731 100%)",
+          }}
+        />
+
+        <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-6">
           {TIER_STRIP.map((t) => (
             <button
               key={t.label}
               type="button"
-              onClick={() => {
-                triggerWarp(t.warp, t.color);
-                boostFlight(
-                  t.pts >= 100 ? 30 : t.pts >= 60 ? 18 : t.pts === 20 ? 12 : 7,
-                  t.color,
-                  t.pts === 100 ? "googol" : t.pts === 20 ? "decoy" : "normal",
-                );
-                if (t.pts >= 60) {
-                  triggerSonicBoom(t.color);
-                  triggerBurst(t.color, t.pts === 100 ? 52 : 28);
-                }
-                if (t.pts === 100) {
-                  triggerConfetti(42);
-                  triggerShake(5);
-                }
-                soundEngine.playTierReveal(t.tier);
-              }}
-              className="group rounded-xl border border-[var(--border)] bg-[var(--bg-input)]/45 px-3 py-3 text-left transition hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-[var(--bg-input)]/80 active:scale-95"
+              onClick={() => fireTier(t.pts, t.color, t.warp, t.tier)}
+              className="group flex flex-col items-start gap-0.5 border-l-2 pl-3 text-left transition hover:translate-x-0.5 active:scale-[0.98]"
+              style={{ borderColor: t.color }}
             >
-              <div
-                className="font-mono-num text-sm font-bold"
-                style={{ color: t.color }}
+              <span
+                className="font-mono-num text-sm font-bold text-[var(--text)]"
               >
                 {t.pts} pts
-              </div>
-              <div className="text-xs font-semibold text-[var(--text)]">
+              </span>
+              <span className="text-xs font-semibold text-[var(--text)]">
                 {t.label}
-              </div>
-              <div className="text-[11px] text-[var(--text-soft)]">
+              </span>
+              <span className="text-[11px] text-[var(--text-soft)]">
                 {t.desc}
-              </div>
+              </span>
             </button>
           ))}
         </div>
