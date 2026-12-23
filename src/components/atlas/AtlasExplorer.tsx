@@ -14,6 +14,7 @@ import { TIERS, TIER_ORDER } from "@/lib/engine/constants";
 import { formatPct } from "@/lib/engine/rarity";
 import type { TierId } from "@/lib/types";
 import { DisputeModal } from "@/components/disputes/DisputeModal";
+import { ViewportPortal } from "@/components/motion/CosmicCanvas";
 
 interface AtlasItem {
   id: string;
@@ -128,6 +129,7 @@ export function AtlasExplorer({
     : 1;
 
   return (
+    <ViewportPortal>
     <div
       className="fixed inset-0 z-40 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
@@ -465,5 +467,6 @@ export function AtlasExplorer({
         />
       )}
     </div>
+    </ViewportPortal>
   );
 }
