@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { ensureDbReady, getDb } from "@/db";
 import { roomPlayers, rooms } from "@/db/schema";
 import { getIdentityContext } from "@/lib/auth/session";
 import {
@@ -34,32 +34,35 @@ const createRoomSchema = z.object({
 
 export async function GET() {
   try {
+    await ensureDbReady();
     const db = getDb();
-    const publicRooms = db
-      .select()
-      .from(rooms)
-      .where(eq(rooms.isPublic, true))
-      .orderBy(desc(rooms.createdAt))
-      .limit(20)
-      .all()
-      .filter((r) => r.status === "lobby");
+    const publicRooms = (
+      await db
+        .select()
+        .from(rooms)
+        .where(eq(rooms.isPublic, true))
+        .orderBy(desc(rooms.createdAt))
+        .limit(20)
+        .all()
+    ).filter((r) => r.status === "lobby");
 
-    const list = publicRooms.map((r) => {
-      const players = db
+    const list = [];
+    for (const r of publicRooms) {
+      const players = await db
         .select()
         .from(roomPlayers)
         .where(eq(roomPlayers.roomId, r.id))
         .all();
       const settings = JSON.parse(r.settingsJson) as RoomSettings;
-      return {
+      list.push({
         code: r.code,
         playerCount: players.length,
         hostName: players.find((p) => p.isHost)?.displayName ?? "Host",
         rounds: settings.rounds,
         timerSeconds: settings.timerSeconds,
         collisionMode: settings.collisionMode,
-      };
-    });
+      });
+    }
 
     return NextResponse.json({ rooms: list });
   } catch (err) {
@@ -88,6 +91,7 @@ export async function POST(req: Request) {
       cookieValue = guest.cookieValue;
     }
 
+    await ensureDbReady();
     const db = getDb();
     const settings: RoomSettings = {
       rounds: parsed.data.settings?.rounds ?? DEFAULT_ROOM_SETTINGS.rounds,
@@ -105,7 +109,7 @@ export async function POST(req: Request) {
 
     let code = generateRoomCode();
     for (let i = 0; i < 6; i++) {
-      const exists = db
+      const exists = await db
         .select({ id: rooms.id })
         .from(rooms)
         .where(eq(rooms.code, code))
@@ -116,21 +120,19 @@ export async function POST(req: Request) {
 
     const now = Date.now();
     const roomId = `rm_${crypto.randomUUID()}`;
-    db.insert(rooms)
-      .values({
-        id: roomId,
-        code,
-        hostIdentityKey: hostKey,
-        status: "lobby",
-        isPublic: parsed.data.isPublic,
-        settingsJson: JSON.stringify(settings),
-        promptIdsJson: "[]",
-        currentRound: 0,
-        version: 1,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .run();
+    await db.insert(rooms).values({
+      id: roomId,
+      code,
+      hostIdentityKey: hostKey,
+      status: "lobby",
+      isPublic: parsed.data.isPublic,
+      settingsJson: JSON.stringify(settings),
+      promptIdsJson: "[]",
+      currentRound: 0,
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
 
     const displayName =
       identity.user?.displayName ||
@@ -141,23 +143,21 @@ export async function POST(req: Request) {
       parsed.data.avatarProbeId ||
       "sputnik-seed";
 
-    db.insert(roomPlayers)
-      .values({
-        roomId,
-        identityKey: hostKey,
-        userId: identity.user?.id ?? null,
-        displayName,
-        avatarProbeId,
-        isHost: true,
-        isReady: true,
-        isSpectator: false,
-        statusLabel: "idle",
-        score: 0,
-        lastRank: 1,
-        lastSeenAt: now,
-        joinedAt: now,
-      })
-      .run();
+    await db.insert(roomPlayers).values({
+      roomId,
+      identityKey: hostKey,
+      userId: identity.user?.id ?? null,
+      displayName,
+      avatarProbeId,
+      isHost: true,
+      isReady: true,
+      isSpectator: false,
+      statusLabel: "idle",
+      score: 0,
+      lastRank: 1,
+      lastSeenAt: now,
+      joinedAt: now,
+    });
 
     const res = NextResponse.json({ code, roomId, settings }, { status: 201 });
     if (cookieValue) {
